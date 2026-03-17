@@ -1,0 +1,74 @@
+# 实现进度跟踪
+
+> 与 `docs/开发文档.md` §10 实现顺序对齐。每完成一步标记 ✅，进行中标记 🔄，未开始为空。
+
+---
+
+## Phase 1: 基础设施
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 1 | `pyproject.toml` — 依赖声明 | | |
+| 2 | `config.py` — 全部 dataclass（BacktestConfig, MAConfig, SignalConfig, PositionConfig, PositionTier, PositionInput, Regime 枚举, RiskOffConfig, StrategyConfig, SignalContext） | | |
+| 3 | `data/registry.py` — 1x/2x/3x 全系列 ETF 元数据（含 financing_spread, total_return_index, fallback_dividend_yield） | | |
+| 4 | `data/downloader.py` + `data/cache.py` — 数据下载与 Parquet 缓存 | | |
+| 5 | `data/synthetic.py` — LETF 合成重建（含融资成本建模、总回报口径处理） | | |
+| 6 | `test_synthetic.py` — 合成 vs 真实数据验证 | | |
+
+## Phase 2: 均线与信号
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 7 | `signals/ma.py` — SMA/EMA/WMA 统一计算 + `test_ma.py` | | |
+| 8 | `signals/base.py` — SignalGenerator Protocol | | |
+| 9 | `signals/sma_bare.py` — 裸均线信号 | | |
+| 10 | `signals/sma_buffered.py` — 非对称缓冲带信号 | | |
+| 11 | `signals/composite.py` — 信号组合器 | | |
+| 12 | `test_signals.py` | | |
+
+## Phase 3: 仓位管理
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 13 | `positioning/base.py` — Allocator Protocol + PositionInput | | |
+| 14 | `positioning/binary.py` — 二元切换（多资产权重） | | |
+| 15 | `positioning/tiered.py` — 阶梯式（多资产权重） | | |
+| 16 | `positioning/linear.py` — 线性渐进（多资产权重） | | |
+| 17 | `positioning/factory.py` — 工厂函数 | | |
+| 18 | `test_positioning.py` | | |
+
+## Phase 4: 回测引擎
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 19 | `engine/portfolio.py` — BacktestResult / Trade dataclass | | |
+| 20 | `engine/backtest.py` — 回测主循环 | | |
+| 21 | `engine/transition.py` — 即时切换 / DCA 状态机 | | |
+| 22 | `test_engine.py` | | |
+
+## Phase 5: 分析与报告
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 23 | `analytics/metrics.py` — 全套绩效指标 + `test_metrics.py` | | |
+| 24 | `analytics/drawdown.py` — 回撤深度分析 | | |
+| 25 | `analytics/rolling.py` — 滚动窗口分析 | | |
+| 26 | `analytics/crisis.py` + `analytics/comparison.py` | | |
+| 27 | `reporting/terminal.py` — Rich 终端输出 | | |
+| 28 | `reporting/charts.py` + `reporting/html_report.py` | | |
+
+## Phase 6: 集成
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 29 | `cli.py` — CLI 入口（typer） | | |
+| 30 | `configs/default.yaml` — 完整策略组合配置 | | |
+| 31 | 端到端测试 | | |
+
+## Phase 7: 高级信号
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 32 | `signals/vix_killswitch.py` — VIX RSI 熔断 | | |
+| 33 | `signals/macd_confirm.py` — 周线 MACD 确认 | | |
+| 34 | `signals/bodyguard.py` — 泡沫偏离保镖 | | |
