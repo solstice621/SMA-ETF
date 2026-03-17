@@ -69,6 +69,7 @@ def run_backtest(
     strategy: StrategyConfig,
     backtest_cfg: BacktestConfig,
     market_data: pd.DataFrame,
+    market_returns: pd.DataFrame | None = None,
 ) -> BacktestResult:
     """执行单策略回测
 
@@ -76,6 +77,7 @@ def run_backtest(
         strategy: 策略完整配置
         backtest_cfg: 系统级回测参数
         market_data: 包含价格列的 DataFrame（DatetimeIndex），列名为 ticker
+        market_returns: 预计算的收益率 DataFrame（可选，避免合成/真实拼接断崖）
 
     Returns:
         BacktestResult 完整回测输出
@@ -104,10 +106,13 @@ def run_backtest(
     if len(data) == 0:
         raise ValueError("截取后数据为空，请检查 start_date/end_date")
 
-    # 计算各资产日收益率
+    # 计算各资产日收益率（优先使用预计算的 returns，避免合成/真实拼接断崖）
     asset_returns: dict[str, pd.Series] = {}
     for ticker in {risk_on_asset} | ({risk_off_asset} if risk_off_asset != _CASH else set()):
-        asset_returns[ticker] = data[ticker].pct_change().fillna(0.0)
+        if market_returns is not None and ticker in market_returns.columns:
+            asset_returns[ticker] = market_returns[ticker].reindex(data.index).fillna(0.0)
+        else:
+            asset_returns[ticker] = data[ticker].pct_change().fillna(0.0)
 
     # 现金日收益率
     cash_daily_rate = strategy.risk_off.cash_annual_rate / backtest_cfg.annual_trading_days
@@ -197,7 +202,11 @@ def run_backtest(
         elif asset in asset_returns:
             gross_daily += weight_col * asset_returns[asset]
         # 对于 primary_1x（如 QQQ）可能也在 all_assets 中但不在 asset_returns 中
-        # 需要计算其收益率
+        # 需要计算其收益率（优先使用预计算的 returns）
+        elif market_returns is not None and asset in market_returns.columns:
+            ret = market_returns[asset].reindex(idx).fillna(0.0)
+            asset_returns[asset] = ret
+            gross_daily += weight_col * ret
         elif asset in data.columns:
             ret = data[asset].pct_change().fillna(0.0)
             asset_returns[asset] = ret

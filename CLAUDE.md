@@ -81,10 +81,14 @@ src/smaetf/
     rolling.py                   — 滚动窗口分析 (滚动CAGR/Sharpe/MaxDD/Beta/Correlation)
     crisis.py                    — 危机分析 (4个预定义窗口 + 自定义窗口)
     comparison.py                — 多策略对比表构建
-  reporting/                     — 报告输出 (Phase 5, 已完成)
+  reporting/                     — 报告输出 (Phase 5 + Phase 6.5 增强)
     terminal.py                  — Rich 终端表格 (策略摘要/对比/危机/回撤)
-    charts.py                    — Plotly 图表 (净值曲线/水下图/滚动指标/年度回报)
-    html_report.py               — 自包含 HTML 报告生成
+    charts.py                    — Plotly 图表 (净值曲线/水下图/滚动指标/年度回报/信号时间线/Regime分布/危机对比/回撤散点)
+    html_report.py               — 自包含 HTML 报告 (简单版 + 增强版 generate_full_html_report)
+    static_charts.py             — matplotlib 静态 PNG 图片 (9 种图表)
+    json_report.py               — 全量 JSON 结构化导出
+    markdown_report.py           — Markdown 纯文本摘要 (含自动发现)
+    report_engine.py             — 报告编排引擎 (一站式生成 HTML/JSON/MD/PNG)
 tests/
   test_config.py                 — 配置 dataclass 单元测试 (29 tests)
   test_registry.py               — ETF 注册表单元测试 (13 tests)
@@ -99,13 +103,17 @@ tests/
   test_crisis_comparison.py       — 危机分析+对比表测试 (11 unit)
   test_terminal.py                — 终端输出测试 (5 unit)
   test_charts_report.py           — 图表+HTML报告测试 (5 unit)
+  test_static_charts.py           — 静态 PNG 图片测试 (12 unit)
+  test_json_report.py             — JSON 报告测试 (6 unit)
+  test_markdown_report.py         — Markdown 摘要测试 (5 unit)
   test_analytics_integration.py   — Phase 5 集成测试 (3 integration)
   test_e2e.py                     — Phase 6 端到端集成测试 (9 integration)
+  test_report_integration.py      — Phase 6.5 报告集成测试 (5 integration)
   test_golden.py                  — Golden File 回归测试 (3 golden)
   golden/                         — Golden File 基线数据 (binary/tiered/linear.json)
 ```
 
-Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）和 Phase 6（集成）已完成，正在进入 Phase 7。当前共 275 个测试全部通过（248 unit + 20 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，正在进入 Phase 7。当前共 303 个测试全部通过（271 unit + 25 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 

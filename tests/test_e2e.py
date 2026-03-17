@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from smaetf.cli import load_config, load_market_data, run_all, _collect_tickers
+from smaetf.cli import load_config, load_market_data, run_all, _collect_tickers, _adjust_strategies_for_real_data
 from smaetf.config import (
     BacktestConfig,
     MAConfig,
@@ -130,7 +130,8 @@ class TestE2EBacktest:
 
         backtest_cfg, strategies, benchmarks = load_config(_DEFAULT_YAML)
         tickers = _collect_tickers(strategies, benchmarks)
-        market_data = load_market_data(tickers, _DATA_DIR)
+        market_data, market_returns, real_start_dates = load_market_data(tickers, _DATA_DIR)
+        strategies = _adjust_strategies_for_real_data(strategies, real_start_dates)
 
         with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
             output_path = Path(f.name)
@@ -139,6 +140,7 @@ class TestE2EBacktest:
             results, metrics_list = run_all(
                 backtest_cfg, strategies, benchmarks,
                 market_data, output_path, terminal=False,
+                market_returns=market_returns,
             )
 
             assert len(results) == len(strategies)
@@ -162,7 +164,8 @@ class TestE2EBacktest:
 
         backtest_cfg, strategies, benchmarks = load_config(_DEFAULT_YAML)
         tickers = _collect_tickers(strategies, benchmarks)
-        market_data = load_market_data(tickers, _DATA_DIR)
+        market_data, market_returns, real_start_dates = load_market_data(tickers, _DATA_DIR)
+        strategies = _adjust_strategies_for_real_data(strategies, real_start_dates)
 
         with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
             output_path = Path(f.name)
@@ -171,6 +174,7 @@ class TestE2EBacktest:
             run_all(
                 backtest_cfg, strategies, benchmarks,
                 market_data, output_path, terminal=False,
+                market_returns=market_returns,
             )
 
             assert output_path.exists()
@@ -189,7 +193,8 @@ class TestE2EBacktest:
 
         backtest_cfg, strategies, benchmarks = load_config(_DEFAULT_YAML)
         tickers = _collect_tickers(strategies, benchmarks)
-        market_data = load_market_data(tickers, _DATA_DIR)
+        market_data, market_returns, real_start_dates = load_market_data(tickers, _DATA_DIR)
+        strategies = _adjust_strategies_for_real_data(strategies, real_start_dates)
 
         with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
             output_path = Path(f.name)
@@ -198,6 +203,7 @@ class TestE2EBacktest:
             results, metrics_list = run_all(
                 backtest_cfg, strategies, benchmarks,
                 market_data, output_path, terminal=False,
+                market_returns=market_returns,
             )
 
             for metrics in metrics_list:

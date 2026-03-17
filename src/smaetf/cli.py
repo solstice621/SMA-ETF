@@ -3,13 +3,15 @@
 用法:
     python -m smaetf configs/default.yaml
     python -m smaetf configs/default.yaml -o report.html --no-terminal
+    python -m smaetf configs/default.yaml --output-dir output/
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -193,7 +195,9 @@ def _collect_tickers(
     return tickers
 
 
-def load_market_data(tickers: set[str], data_dir: Path) -> pd.DataFrame:
+def load_market_data(
+    tickers: set[str], data_dir: Path,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, date]]:
     """从 data/full/ 加载 parquet 文件并合并
 
     Args:
@@ -201,29 +205,71 @@ def load_market_data(tickers: set[str], data_dir: Path) -> pd.DataFrame:
         data_dir: parquet 文件所在目录
 
     Returns:
-        DataFrame，列名为 ticker，值为价格，DatetimeIndex
+        (prices, returns, real_start_dates)
+        - prices: 价格 DataFrame，列名为 ticker，DatetimeIndex
+        - returns: 预计算收益率 DataFrame（在合成/真实拼接处为 NaN → 0）
+        - real_start_dates: 每个 ticker 真实数据开始日期
     """
-    frames: dict[str, pd.Series] = {}
+    price_frames: dict[str, pd.Series] = {}
+    return_frames: dict[str, pd.Series] = {}
+    real_start_dates: dict[str, date] = {}
     for ticker in sorted(tickers):
         path = data_dir / f"{ticker}.parquet"
         if not path.exists():
             logger.warning(f"数据文件不存在: {path}，跳过 {ticker}")
             continue
         df = pd.read_parquet(path)
-        if "price" in df.columns:
-            frames[ticker] = df["price"]
-        else:
+        if "price" not in df.columns:
             logger.warning(f"{path} 中无 'price' 列，跳过")
+            continue
+        price_frames[ticker] = df["price"]
+        # 优先使用 parquet 中预计算的 return 列（在拼接边界为 NaN，避免断崖）
+        if "return" in df.columns:
+            return_frames[ticker] = df["return"]
+        else:
+            return_frames[ticker] = df["price"].pct_change()
+        # 提取真实数据开始日期
+        if "source_type" in df.columns:
+            real_rows = df[df["source_type"] == "real"]
+            if len(real_rows) > 0:
+                real_start_dates[ticker] = real_rows.index[0].date()
 
-    if not frames:
+    if not price_frames:
         raise FileNotFoundError(
             f"在 {data_dir} 中未找到任何有效数据文件。"
             f"需要的 ticker: {sorted(tickers)}"
         )
 
-    market_data = pd.DataFrame(frames)
-    market_data = market_data.dropna(how="all")
-    return market_data
+    prices = pd.DataFrame(price_frames).dropna(how="all")
+    returns = pd.DataFrame(return_frames).reindex(prices.index).fillna(0.0)
+    return prices, returns, real_start_dates
+
+
+# ---------------------------------------------------------------------------
+# 真实数据起始日期调整
+# ---------------------------------------------------------------------------
+
+
+def _adjust_strategies_for_real_data(
+    strategies: list[StrategyConfig],
+    real_start_dates: dict[str, date],
+) -> list[StrategyConfig]:
+    """将每个策略的 start_date 调整到 risk_on_asset 真实数据开始日期
+
+    如果 risk_on_asset 的真实数据开始日期晚于策略当前 start_date，
+    则将 start_date 推迟到真实数据开始日期。
+    """
+    adjusted: list[StrategyConfig] = []
+    for s in strategies:
+        real_start = real_start_dates.get(s.risk_on_asset)
+        if real_start is not None and (s.start_date is None or real_start > s.start_date):
+            logger.info(
+                f"策略 '{s.name}': start_date 从 {s.start_date} 调整到 "
+                f"{real_start} ({s.risk_on_asset} 真实数据起始日)"
+            )
+            s = dataclasses.replace(s, start_date=real_start)
+        adjusted.append(s)
+    return adjusted
 
 
 # ---------------------------------------------------------------------------
@@ -238,8 +284,17 @@ def run_all(
     market_data: pd.DataFrame,
     output_path: Path,
     terminal: bool = True,
+    output_dir: Path | None = None,
+    config_path: str = "",
+    market_returns: pd.DataFrame | None = None,
 ) -> tuple[list, list[dict]]:
     """执行全部策略回测 + 分析 + 输出
+
+    Args:
+        market_data: 价格 DataFrame
+        market_returns: 预计算的收益率 DataFrame（parquet 中的 return 列，
+            在合成/真实拼接处为 0 而非断崖式 pct_change）
+        output_dir: 若指定，使用 report_engine 生成全套输出
 
     Returns:
         (results, metrics_list)
@@ -249,9 +304,11 @@ def run_all(
     results: list[BacktestResult] = []
     metrics_list: list[dict[str, object]] = []
 
-    # 准备基准收益率
+    # 准备基准收益率（使用预计算的 returns，避免拼接断崖）
     spy_returns: pd.Series | None = None
-    if "SPY" in market_data.columns:
+    if market_returns is not None and "SPY" in market_returns.columns:
+        spy_returns = market_returns["SPY"]
+    elif "SPY" in market_data.columns:
         spy_returns = market_data["SPY"].pct_change().fillna(0.0)
 
     console.print(f"\n[bold]运行 {len(strategies)} 个策略...[/bold]\n")
@@ -260,14 +317,17 @@ def run_all(
         console.print(f"  [{i}/{len(strategies)}] {strategy.name}...")
 
         try:
-            result = run_backtest(strategy, backtest_cfg, market_data)
+            result = run_backtest(strategy, backtest_cfg, market_data,
+                                  market_returns=market_returns)
             results.append(result)
 
             # 准备基准收益率
             benchmark_returns: pd.Series | None = None
             try:
                 primary_1x = get_primary_benchmark(strategy.risk_on_asset)
-                if primary_1x in market_data.columns:
+                if market_returns is not None and primary_1x in market_returns.columns:
+                    benchmark_returns = market_returns[primary_1x]
+                elif primary_1x in market_data.columns:
                     benchmark_returns = market_data[primary_1x].pct_change().fillna(0.0)
             except KeyError:
                 pass
@@ -296,9 +356,24 @@ def run_all(
         console.print("\n")
         _print_terminal_report(results, metrics_list)
 
-    # HTML 报告
-    generate_html_report(results, metrics_list, str(output_path))
-    console.print(f"\n[bold green]HTML 报告已生成: {output_path}[/bold green]")
+    # 报告输出
+    if output_dir is not None:
+        # 完整报告模式
+        from smaetf.reporting.report_engine import generate_full_report
+        generate_full_report(
+            results=results,
+            metrics_list=metrics_list,
+            backtest_cfg=backtest_cfg,
+            benchmarks=benchmarks,
+            market_data=market_data,
+            config_path=config_path,
+            output_dir=output_dir,
+        )
+        console.print(f"\n[bold green]完整报告已输出至: {output_dir}[/bold green]")
+    else:
+        # 简单 HTML 模式（向后兼容）
+        generate_html_report(results, metrics_list, str(output_path))
+        console.print(f"\n[bold green]HTML 报告已生成: {output_path}[/bold green]")
 
     return results, metrics_list
 
@@ -345,7 +420,12 @@ def run(
     output: Path = typer.Option(
         "report.html",
         "--output", "-o",
-        help="HTML 报告输出路径",
+        help="HTML 报告输出路径（简单模式）",
+    ),
+    output_dir: Path = typer.Option(
+        None,
+        "--output-dir",
+        help="完整报告输出目录（含 HTML/JSON/Markdown/PNG）",
     ),
     terminal: bool = typer.Option(
         True,
@@ -394,9 +474,21 @@ def run(
     # 收集 ticker 并加载数据
     tickers = _collect_tickers(strategies, benchmarks)
     console.print(f"  加载 ticker: {sorted(tickers)}")
-    market_data = load_market_data(tickers, data_dir)
+    market_data, market_returns, real_start_dates = load_market_data(tickers, data_dir)
     console.print(f"  数据范围: {market_data.index[0].date()} ~ {market_data.index[-1].date()}, "
                   f"{len(market_data)} 行 × {len(market_data.columns)} 列")
 
+    # 调整策略 start_date 到真实数据开始日期
+    strategies = _adjust_strategies_for_real_data(strategies, real_start_dates)
+    for s in strategies:
+        console.print(f"  {s.name}: 回测起始 {s.start_date} ({s.risk_on_asset})")
+
     # 执行回测
-    run_all(backtest_cfg, strategies, benchmarks, market_data, output, terminal)
+    # --output-dir 自动追加时间戳子目录
+    if output_dir is not None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        output_dir = output_dir / timestamp
+
+    run_all(backtest_cfg, strategies, benchmarks, market_data, output, terminal,
+            output_dir=output_dir, config_path=str(config_path),
+            market_returns=market_returns)

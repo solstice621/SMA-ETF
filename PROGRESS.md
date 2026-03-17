@@ -73,6 +73,18 @@
 | 31 | 端到端测试 | ✅ | 9 个集成测试通过 (YAML解析6 + E2E回测3); `@pytest.mark.integration` |
 | 31.1 | **建立 Golden File 基线**：固定数据+配置+预期输出，存入 `tests/golden/` | ✅ | 3 个 golden 测试通过 (binary/tiered/linear); `@pytest.mark.golden` |
 
+## Phase 6.5: 详尽分析报告
+
+| 步骤 | 内容 | 状态 | 备注 |
+|------|------|------|------|
+| 32 | `reporting/static_charts.py` — matplotlib 静态 PNG 图片 (9 函数) | ✅ | 12 个单元测试通过 |
+| 33 | `reporting/json_report.py` — JSON 结构化导出 | ✅ | 6 个单元测试通过 |
+| 34 | `reporting/markdown_report.py` — Markdown 摘要（含自动发现） | ✅ | 5 个单元测试通过 |
+| 35 | `reporting/html_report.py` 增强 + `reporting/charts.py` 新增 Plotly 图表 | ✅ | generate_full_html_report() + 5 个新 Plotly 函数 |
+| 36 | `reporting/report_engine.py` — 报告编排层 | ✅ | 一站式生成 HTML/JSON/MD/PNG |
+| 37 | `cli.py` — 新增 `--output-dir` 参数 | ✅ | 向后兼容：无 --output-dir 时走旧流程 |
+| 38 | 测试 | ✅ | 28 个新测试 (23 unit + 5 integration) |
+
 ## Phase 7: 高级信号
 
 | 步骤 | 内容 | 状态 | 备注 |
