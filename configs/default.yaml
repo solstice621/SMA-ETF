@@ -1,0 +1,89 @@
+# SMA + 杠杆 ETF 轮动策略 — 默认配置
+# 5 个策略组合覆盖不同均线/仓位/过渡模式
+
+backtest:
+  calendar: XNYS
+  annual_trading_days: 252
+  price_field: "Adj Close"
+  trade_timing: close_signal_next_bar
+  commission_bps: 0.0
+  slippage_bps: 0.0
+
+benchmarks:
+  - SPY
+  - QQQ
+
+strategies:
+  # 1. 经典二元切换: 用 SPY 均线信号 + TQQQ/QQQ 即时切换
+  - name: "TQQQ/QQQ Buffered Binary (SPY signal)"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+
+  # 2. EMA 均线 + 阶梯式加仓: SSO/SPY
+  - name: "SSO/SPY EMA Tiered"
+    signal:
+      ma: { method: ema, window: 200 }
+      method: bare
+    position:
+      method: tiered
+      tiers:
+        - { threshold_pct: -0.08, position_pct: 0.0 }
+        - { threshold_pct: -0.03, position_pct: 0.3 }
+        - { threshold_pct: 0.0,   position_pct: 0.5 }
+        - { threshold_pct: 0.05,  position_pct: 0.8 }
+        - { threshold_pct: 0.10,  position_pct: 1.0 }
+    risk_on_asset: SSO
+    risk_off: { asset: SPY, transition: immediate }
+
+  # 3. WMA 均线 + 线性渐进加仓: QLD/QQQ + DCA
+  - name: "QLD/QQQ WMA Linear DCA-6mo"
+    signal:
+      ma: { method: wma, window: 200 }
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: linear
+      linear_floor_pct: 0.0
+      linear_ceil_pct: 1.0
+      linear_start_threshold: -0.03
+      linear_full_threshold: 0.10
+    risk_on_asset: QLD
+    risk_off: { asset: QQQ, transition: dca_6mo }
+
+  # 4. 用 QQQ 自身均线作为信号源（对比 SPY 跨资产信号）
+  - name: "TQQQ/QQQ Buffered Binary (QQQ signal)"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: QQQ
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+
+  # 5. 3x 标普 + 缓冲带 + 阶梯仓位 + DCA (bodyguard 尚未实现，暂用 buffered)
+  - name: "UPRO/SPY Buffered Tiered DCA-6mo"
+    signal:
+      ma: { method: sma, window: 200 }
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: tiered
+      tiers:
+        - { threshold_pct: -0.05, position_pct: 0.0 }
+        - { threshold_pct: 0.0,   position_pct: 0.5 }
+        - { threshold_pct: 0.08,  position_pct: 1.0 }
+    risk_on_asset: UPRO
+    risk_off: { asset: SPY, transition: dca_6mo }

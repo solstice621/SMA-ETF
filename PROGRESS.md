@@ -68,10 +68,10 @@
 
 | 步骤 | 内容 | 状态 | 备注 |
 |------|------|------|------|
-| 29 | `cli.py` — CLI 入口（typer） | | |
-| 30 | `configs/default.yaml` — 完整策略组合配置 | | |
-| 31 | 端到端测试 | | `@pytest.mark.integration` |
-| 31.1 | **建立 Golden File 基线**：固定数据+配置+预期输出，存入 `tests/golden/` | | `@pytest.mark.golden` |
+| 29 | `cli.py` — CLI 入口（typer）+ `__main__.py` | ✅ | YAML 解析 + 数据加载 + 回测编排 + 终端/HTML 输出 |
+| 30 | `configs/default.yaml` — 完整策略组合配置 | ✅ | 5 个策略: binary/tiered/linear × buffered/bare × immediate/dca |
+| 31 | 端到端测试 | ✅ | 9 个集成测试通过 (YAML解析6 + E2E回测3); `@pytest.mark.integration` |
+| 31.1 | **建立 Golden File 基线**：固定数据+配置+预期输出，存入 `tests/golden/` | ✅ | 3 个 golden 测试通过 (binary/tiered/linear); `@pytest.mark.golden` |
 
 ## Phase 7: 高级信号
 

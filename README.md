@@ -10,335 +10,395 @@ SPY 收盘价 < 200 SMA × 0.97  →  切换至防御资产（如 QQQ / SPY / SG
 中间地带                       →  维持当前仓位（减少 whipsaw）
 ```
 
-## 功能特性
-
-- **多均线算法**：SMA / EMA / WMA 可配置切换
-- **非对称缓冲带**：买入阈值 +4%、卖出阈值 -3%，状态机实现减少反复交易
-- **信号组合器**：多信号取最保守 Regime（RISK_OFF > DOWNGRADE_TO_1X > RISK_ON）
-- **合成 LETF 数据**：基于底层指数日收益率重建 1993 年起的杠杆 ETF 价格（含融资成本建模）
-- **全系列资产**：SPY/SSO/UPRO（标普系列）+ QQQ/QLD/TQQQ（纳指系列）
-- **多种仓位管理**：二元切换 / 阶梯式 / 线性渐进，支持 DOWNGRADE_TO_1X 降档
-- **回测引擎**：逐日主循环，shift(1) 前视偏差防护，DCA 过渡状态机（immediate/6mo/12mo）
-- **完整绩效分析**：CAGR / MaxDD / Sharpe / Sortino / Calmar / Omega / Alpha / Beta / VaR / CVaR
-- **回撤分析**：Top-N 回撤事件、水下图、滚动最大回撤
-- **危机分析**：4 个预定义危机窗口（互联网泡沫 / 金融危机 / COVID / 通胀熊市）
-- **报告输出**：Rich 终端表格 + Plotly 交互图表 + 自包含 HTML 报告
-
 ## 快速开始
 
 ```bash
-# 克隆并安装
-git clone <repo-url> && cd smaetf
+# 安装
 pip install -e ".[dev]"
 
-# 运行全部测试，确认安装正确
-python3 -m pytest tests/ -m "unit or integration or property or extreme" -v
+# 用默认配置运行 5 个策略的完整回测
+python3 -m smaetf configs/default.yaml
+
+# 指定输出路径
+python3 -m smaetf configs/default.yaml -o my_report.html
+
+# 只生成报告，不输出终端表格
+python3 -m smaetf configs/default.yaml --no-terminal
+
+# 详细日志
+python3 -m smaetf configs/default.yaml -v
 ```
 
-## 使用方法
+运行后会输出：
+- 终端：策略摘要表、多策略对比表、危机分析表、Top-5 回撤事件
+- 文件：自包含 HTML 报告（净值曲线 + 指标对比 + 水下图 + 年度回报）
 
-> CLI 入口将在 Phase 6 实现。当前通过 Python API 使用。
+## YAML 配置
 
-### 1. 读取预置数据
+所有策略通过 YAML 定义。`configs/default.yaml` 包含 5 个预置策略：
 
-项目内置 1993~2026 年的完整价格数据（合成 + 真实合并），位于 `data/full/`：
+```yaml
+backtest:
+  annual_trading_days: 252
+  commission_bps: 0.0
+  slippage_bps: 0.0
 
-```python
-import pandas as pd
+benchmarks:
+  - SPY
+  - QQQ
 
-# 读取 SPY 完整价格序列 (1993-01-05 ~ 2026-03-16)
-spy = pd.read_parquet("data/full/SPY.parquet")
-print(spy.head())
-#                 price    return source_type
-# 1993-01-05  99.778710 -0.002213   synthetic
-# 1993-01-06  99.820995  0.000424   synthetic
-# ...
-
-# 可用资产: SPY, SSO, UPRO, QQQ, QLD, TQQQ
-tqqq = pd.read_parquet("data/full/TQQQ.parquet")
+strategies:
+  - name: "TQQQ/QQQ Buffered Binary (SPY signal)"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
 ```
 
-### 2. 计算均线
+### 可配置维度
 
-```python
-from smaetf.config import MAConfig
-from smaetf.signals.ma import compute_ma
+| 维度 | 选项 |
+|------|------|
+| 均线算法 | `sma` / `ema` / `wma`，窗口可调 |
+| 信号方法 | `bare`（裸均线）/ `buffered`（非对称缓冲带） |
+| 仓位管理 | `binary`（二元切换）/ `tiered`（阶梯式）/ `linear`（线性渐进） |
+| Risk-on | `TQQQ` / `QLD` / `UPRO` / `SSO` |
+| Risk-off | `QQQ` / `SPY` / `cash` / `SGOV` |
+| 过渡模式 | `immediate` / `dca_6mo` / `dca_12mo` |
+| 信号源 | `SPY`（跨资产）/ `QQQ`（同资产） |
 
-spy = pd.read_parquet("data/full/SPY.parquet")
-prices = spy["price"]
+## 输出指标
 
-# SMA 200
-sma200 = compute_ma(prices, MAConfig(method="sma", window=200))
+CAGR、最大回撤、Sharpe / Sortino / Calmar / Omega Ratio、VaR / CVaR、Alpha / Beta / Information Ratio、交易次数、胜率、盈亏比、回撤持续期。
 
-# EMA 200
-ema200 = compute_ma(prices, MAConfig(method="ema", window=200))
+## 危机分析窗口
 
-# WMA 50 (线性加权)
-wma50 = compute_ma(prices, MAConfig(method="wma", window=50))
+| 危机 | 时间段 | 类型 |
+|------|--------|------|
+| 互联网泡沫 | 2000-03 ~ 2002-10 | 长期阴跌 |
+| 金融危机 | 2007-10 ~ 2009-03 | 系统性崩盘 |
+| COVID V反 | 2020-02 ~ 2020-08 | 闪崩反转 |
+| 通胀熊市 | 2022-01 ~ 2022-10 | 股债正相关 |
+
+## 测试
+
+```bash
+python3 -m pytest tests/ -m unit -v                    # 单元测试
+python3 -m pytest tests/ -m integration -v             # 集成测试
+python3 -m pytest tests/ -m golden -v                  # Golden File 回归
+python3 -m pytest tests/ -m "unit or integration or property or extreme or golden" -v  # 全量
 ```
 
-### 3. 生成交易信号
+275 个测试通过（248 unit + 20 integration + 6 property + 7 extreme + 3 golden）。
+
+## 数据
+
+`data/full/` 包含 1993~2026 年的完整日线数据（6 个资产的 Parquet 文件）。杠杆 ETF 发行前的数据由底层指数日收益率合成重建（含融资成本建模）。
+
+---
+
+## AI Agent 使用指南
+
+本系统设计为 CLI 驱动、YAML 配置、结构化输出，天然适合 AI Agent 进行多轮策略探索。以下是 AI 可执行的完整操作手册。
+
+### 环境准备
+
+```bash
+cd /path/to/SMAETF
+pip install -e ".[dev]"
+# 确认数据就绪
+ls data/full/  # 应有 SPY.parquet, QQQ.parquet, TQQQ.parquet, QLD.parquet, SSO.parquet, UPRO.parquet
+```
+
+### 操作 1：运行预置策略
+
+```bash
+python3 -m smaetf configs/default.yaml -o report.html --no-terminal
+```
+
+输出文件 `report.html` 包含完整图表和指标对比。终端输出（去掉 `--no-terminal`）包含 Rich 表格。
+
+### 操作 2：创建自定义 YAML 并回测
+
+写入一个新 YAML 文件，然后运行。示例——测试 EMA 150 + 线性仓位 + DCA 过渡：
+
+```yaml
+# configs/experiment_01.yaml
+backtest:
+  annual_trading_days: 252
+  commission_bps: 5.0
+  slippage_bps: 5.0
+
+benchmarks:
+  - SPY
+
+strategies:
+  - name: "EMA150 Linear DCA TQQQ"
+    signal:
+      ma: { method: ema, window: 150 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.03
+      sell_buffer_pct: 0.02
+    position:
+      method: linear
+      linear_start_threshold: -0.05
+      linear_full_threshold: 0.08
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: dca_6mo }
+```
+
+```bash
+python3 -m smaetf configs/experiment_01.yaml -o experiment_01.html --no-terminal
+```
+
+### 操作 3：通过 Python API 获取结构化数据
+
+当需要精确数值而非 HTML 报告时，用 Python 脚本：
 
 ```python
-from smaetf.config import MAConfig, SignalConfig, SignalContext
-from smaetf.signals import BareMASignal, BufferedMASignal
+from pathlib import Path
+from smaetf.cli import load_config, load_market_data, _collect_tickers
+from smaetf.engine.backtest import run_backtest
+from smaetf.analytics.metrics import compute_metrics
+from smaetf.analytics.crisis import analyze_all_crises
+from smaetf.analytics.drawdown import find_drawdown_events
 
-spy = pd.read_parquet("data/full/SPY.parquet")
-market_data = pd.DataFrame({"SPY": spy["price"]})
+# 加载
+cfg_path = Path("configs/default.yaml")
+backtest_cfg, strategies, benchmarks = load_config(cfg_path)
+tickers = _collect_tickers(strategies, benchmarks)
+market_data = load_market_data(tickers, Path("data/full"))
 
-ctx = SignalContext(
-    signal_source="SPY",
-    risk_on_asset="TQQQ",
-    strategy_name="demo",
+# 对每个策略取指标
+for strategy in strategies:
+    result = run_backtest(strategy, backtest_cfg, market_data)
+    metrics = compute_metrics(result)
+    crises = analyze_all_crises(result)
+    drawdowns = find_drawdown_events(result.nav)
+
+    print(f"\n=== {strategy.name} ===")
+    print(f"  CAGR:    {metrics['cagr']:.4f}")
+    print(f"  MaxDD:   {metrics['max_drawdown']:.4f}")
+    print(f"  Sharpe:  {metrics['sharpe_ratio']:.4f}")
+    print(f"  Sortino: {metrics['sortino_ratio']:.4f}")
+    print(f"  Calmar:  {metrics['calmar_ratio']:.4f}")
+    print(f"  Trades:  {metrics['total_trades']}")
+    print(f"  WinRate: {metrics['win_rate']:.4f}")
+
+    for c in crises:
+        if c.get("data_available"):
+            print(f"  {c['crisis_name']}: return={c['strategy_return']:.4f}, maxdd={c['strategy_max_dd']:.4f}")
+
+    for d in drawdowns[:3]:
+        print(f"  Drawdown: {d.peak_date}→{d.trough_date}, depth={d.depth:.4f}, days={d.underwater_days}")
+```
+
+### 操作 4：参数扫描（AI 多轮实验模板）
+
+AI 可以批量生成 YAML、运行、收集结果。以下是一个扫描 SMA 窗口的模板：
+
+```python
+import yaml, json
+from pathlib import Path
+from smaetf.cli import load_market_data
+from smaetf.config import *
+from smaetf.engine.backtest import run_backtest
+from smaetf.analytics.metrics import compute_metrics
+
+market_data = load_market_data(
+    {"SPY", "QQQ", "TQQQ"}, Path("data/full")
 )
 
-# 裸均线信号: 价格 > MA → RISK_ON, 否则 → RISK_OFF
-bare = BareMASignal(SignalConfig(
-    ma=MAConfig(method="sma", window=200),
-    method="bare",
-))
-bare_signals = bare.generate(market_data, ctx)
+results_log = []
+for window in [100, 150, 200, 250, 300]:
+    for buy_buf in [0.02, 0.04, 0.06]:
+        for sell_buf in [0.02, 0.03, 0.04]:
+            strategy = StrategyConfig(
+                name=f"SMA{window}_buy{buy_buf}_sell{sell_buf}",
+                signal=SignalConfig(
+                    ma=MAConfig(method="sma", window=window),
+                    method="buffered",
+                    buy_buffer_pct=buy_buf,
+                    sell_buffer_pct=sell_buf,
+                ),
+                position=PositionConfig(method="binary"),
+                risk_on_asset="TQQQ",
+                risk_off=RiskOffConfig(asset="QQQ", transition="immediate"),
+            )
+            result = run_backtest(strategy, BacktestConfig(), market_data)
+            m = compute_metrics(result)
+            row = {
+                "window": window,
+                "buy_buf": buy_buf,
+                "sell_buf": sell_buf,
+                "cagr": round(m["cagr"], 4),
+                "max_drawdown": round(m["max_drawdown"], 4),
+                "sharpe": round(m["sharpe_ratio"], 4),
+                "trades": m["total_trades"],
+            }
+            results_log.append(row)
+            print(json.dumps(row))
 
-# 缓冲带信号: +4% 买入 / -3% 卖出, 中间保持 (减少 whipsaw)
-buffered = BufferedMASignal(SignalConfig(
+# 保存为 JSON 供后续分析
+Path("scan_results.json").write_text(json.dumps(results_log, indent=2))
+```
+
+### 操作 5：对比两种仓位模式
+
+```python
+configs = [
+    ("binary", PositionConfig(method="binary")),
+    ("tiered", PositionConfig(method="tiered", tiers=(
+        PositionTier(-0.08, 0.0),
+        PositionTier(-0.03, 0.3),
+        PositionTier(0.0, 0.5),
+        PositionTier(0.05, 0.8),
+        PositionTier(0.10, 1.0),
+    ))),
+    ("linear", PositionConfig(method="linear",
+        linear_start_threshold=-0.03, linear_full_threshold=0.10)),
+]
+
+signal = SignalConfig(
     ma=MAConfig(method="sma", window=200),
     method="buffered",
     buy_buffer_pct=0.04,
     sell_buffer_pct=0.03,
-))
-buffered_signals = buffered.generate(market_data, ctx)
-
-# 查看信号切换
-print(buffered_signals.value_counts())
-# risk_on     6082
-# risk_off    2274
-```
-
-### 4. 组合多个信号
-
-```python
-from smaetf.signals import CompositeSignal
-
-# 多信号取最保守: RISK_OFF > DOWNGRADE_TO_1X > RISK_ON
-composite = CompositeSignal([bare, buffered])
-combined = composite.generate(market_data, ctx)
-```
-
-### 5. 查看信号时间线
-
-```python
-from smaetf.config import Regime
-
-signals = buffered_signals.loc["1995":"2025"]
-transitions = signals[signals != signals.shift(1)].iloc[1:]
-
-for date, regime in transitions.items():
-    action = "买入" if regime == Regime.RISK_ON else "卖出"
-    print(f"{date.strftime('%Y-%m-%d')}  {action}")
-
-# 1995-10-16  买入
-# 1998-08-31  卖出
-# 1998-11-02  买入
-# ...
-# 2023-02-01  买入
-# 2025-03-13  卖出
-```
-
-### 6. 下载最新数据
-
-```python
-from smaetf.data.downloader import download_prices
-
-# 从 yfinance 下载 (自动 Parquet 缓存, 24h TTL)
-spy_latest = download_prices("SPY", start="2020-01-01")
-print(spy_latest.tail())
-```
-
-### 7. 合成杠杆 ETF 数据
-
-```python
-from smaetf.data.synthetic import compute_synthetic_returns, returns_to_prices
-
-# 用标普指数日收益率合成 3x 杠杆 ETF
-spy = pd.read_parquet("data/full/SPY.parquet")
-synthetic_ret = compute_synthetic_returns(
-    underlying_returns=spy["return"],
-    leverage=3.0,
-    expense_ratio=0.0091,       # UPRO 管理费
-    financing_spread=0.012,     # UPRO 融资利差
-)
-synthetic_prices = returns_to_prices(synthetic_ret, initial_price=100.0)
-```
-
-### 8. 查询 ETF 元数据
-
-```python
-from smaetf.data.registry import ASSET_REGISTRY, get_asset, get_primary_benchmark
-
-meta = get_asset("TQQQ")
-print(f"{meta.ticker}: {meta.leverage}x {meta.underlying}, 费率 {meta.expense_ratio}")
-# TQQQ: 3.0x ^NDX, 费率 0.0097
-
-# 查询同族 1x 基准
-benchmark = get_primary_benchmark("TQQQ")  # → "QQQ"
-```
-
-### 9. 运行回测
-
-```python
-from datetime import date
-from smaetf.config import *
-from smaetf.engine import run_backtest
-
-# 构造市场数据 (各资产价格列)
-spy = pd.read_parquet("data/full/SPY.parquet")
-tqqq = pd.read_parquet("data/full/TQQQ.parquet")
-qqq = pd.read_parquet("data/full/QQQ.parquet")
-
-market_data = pd.DataFrame({
-    "SPY": spy["price"],
-    "TQQQ": tqqq["price"],
-    "QQQ": qqq["price"],
-}).dropna()
-
-# 定义策略
-strategy = StrategyConfig(
-    name="TQQQ/QQQ Buffered Binary",
-    signal=SignalConfig(
-        ma=MAConfig(method="sma", window=200),
-        method="buffered",
-        buy_buffer_pct=0.04,
-        sell_buffer_pct=0.03,
-    ),
-    position=PositionConfig(method="binary"),
-    risk_on_asset="TQQQ",
-    risk_off=RiskOffConfig(asset="QQQ", transition="immediate"),
-    start_date=date(1995, 1, 3),
-    initial_capital=10_000.0,
 )
 
-result = run_backtest(strategy, BacktestConfig(), market_data)
-print(f"终值: ${result.nav.iloc[-1]:,.0f}")
-print(f"交易次数: {len(result.trades)}")
+for name, pos_cfg in configs:
+    strategy = StrategyConfig(
+        name=name,
+        signal=signal,
+        position=pos_cfg,
+        risk_on_asset="TQQQ",
+        risk_off=RiskOffConfig(asset="QQQ", transition="immediate"),
+    )
+    result = run_backtest(strategy, BacktestConfig(), market_data)
+    m = compute_metrics(result)
+    print(f"{name:8s}  CAGR={m['cagr']:.4f}  MaxDD={m['max_drawdown']:.4f}  Sharpe={m['sharpe_ratio']:.4f}")
 ```
 
-### 10. 计算绩效指标
+### AI 实验设计建议
 
-```python
-from smaetf.analytics import compute_metrics
+以下是有价值的多轮探索方向，每个都可以通过修改 YAML 或 Python 脚本实现：
 
-spy_returns = market_data["SPY"].pct_change().fillna(0.0)
-qqq_returns = market_data["QQQ"].pct_change().fillna(0.0)
+| 实验 | 变量 | 目标 |
+|------|------|------|
+| 均线窗口扫描 | `window`: 50~400 | 找到 Sharpe 最大化的窗口 |
+| 缓冲带宽度扫描 | `buy_buffer_pct` / `sell_buffer_pct`: 0~0.10 | 最小化 whipsaw 同时保持响应性 |
+| 2x vs 3x | `TQQQ` vs `QLD`, `UPRO` vs `SSO` | 风险调整后哪个更优 |
+| 过渡模式 | `immediate` vs `dca_6mo` vs `dca_12mo` | DCA 是否降低 whipsaw 成本 |
+| 信号源对比 | `signal_source: SPY` vs `QQQ` | 跨资产信号是否优于同资产 |
+| 交易成本敏感性 | `commission_bps` + `slippage_bps`: 0~20 | 策略在真实成本下是否仍有优势 |
+| 危机类型分析 | 用 `analyze_all_crises()` | 不同配置在四种危机中的表现差异 |
+| 仓位模式对比 | `binary` vs `tiered` vs `linear` | 渐进入场是否优于全仓切换 |
 
-metrics = compute_metrics(
-    result,
-    benchmark_returns=qqq_returns,  # Alpha/IR 基准
-    spy_returns=spy_returns,         # Beta 基准
-    risk_free_rate=0.04,             # 无风险利率
-)
-print(f"CAGR: {metrics['cagr']:.2%}")
-print(f"MaxDD: {metrics['max_drawdown']:.2%}")
-print(f"Sharpe: {metrics['sharpe_ratio']:.2f}")
+### 关键数据结构参考
+
+```
+BacktestResult:
+  .nav              → pd.Series (每日净值)
+  .returns          → pd.Series (每日收益率)
+  .regime_series    → pd.Series (每日 Regime 枚举)
+  .trades           → list[Trade] (买卖循环记录)
+  .strategy_name    → str
+  .total_cost       → float
+
+compute_metrics() 返回 dict:
+  cagr, total_return, max_drawdown, max_drawdown_duration,
+  annual_volatility, downside_volatility, var_95, cvar_95,
+  sharpe_ratio, sortino_ratio, calmar_ratio, omega_ratio,
+  total_trades, avg_holding_days, win_rate, profit_loss_ratio,
+  max_win, max_loss, alpha, beta, information_ratio,
+  annual_returns (dict[int, float])
+
+analyze_all_crises() 返回 list[dict]:
+  每个 dict: crisis_name, start, end, data_available,
+  strategy_return, strategy_max_dd, trading_days, regime_distribution
+
+find_drawdown_events() 返回 list[DrawdownEvent]:
+  peak_date, trough_date, recovery_date, depth,
+  duration_to_trough, duration_to_recovery, underwater_days
 ```
 
-### 11. 回撤分析
+### 可用资产
 
-```python
-from smaetf.analytics import compute_drawdown_series, find_drawdown_events
+| Ticker | 类型 | 杠杆 | 族 |
+|--------|------|------|-----|
+| SPY | 标普 500 | 1x | sp500 |
+| SSO | 标普 500 | 2x | sp500 |
+| UPRO | 标普 500 | 3x | sp500 |
+| QQQ | 纳斯达克 100 | 1x | nasdaq100 |
+| QLD | 纳斯达克 100 | 2x | nasdaq100 |
+| TQQQ | 纳斯达克 100 | 3x | nasdaq100 |
 
-dd = compute_drawdown_series(result.nav)
-events = find_drawdown_events(result.nav, threshold=-0.10)
-for e in events[:5]:
-    print(f"{e.peak_date} → {e.trough_date}: {e.depth:.1%} (水下 {e.underwater_days} 天)")
-```
+### 限制
 
-### 12. 终端报告 + HTML 报告
+- `vix_killswitch`、`macd_confirm`、`bodyguard` 三个高级信号尚未实现（Phase 7）
+- 数据需要预先存在于 `data/full/`，CLI 没有自动下载命令
+- 信号方法仅支持 `bare` 和 `buffered`
 
-```python
-from smaetf.reporting import print_strategy_summary, generate_html_report
-
-# Rich 终端表格
-print_strategy_summary(metrics, strategy.name)
-
-# 自包含 HTML 报告
-generate_html_report([result], [metrics], "report.html")
-```
+---
 
 ## 项目结构
 
 ```
+configs/
+  default.yaml               — 默认 5 策略配置
 src/smaetf/
-  config.py              — 核心 dataclass (Regime, BacktestConfig, StrategyConfig 等)
+  __main__.py                — python -m smaetf 入口
+  cli.py                     — CLI 主逻辑 (YAML 解析 / 回测编排 / 报告输出)
+  config.py                  — 核心 dataclass (Regime / BacktestConfig / StrategyConfig 等)
   data/
-    registry.py          — ETF 元数据注册表 (1x/2x/3x 全系列)
-    downloader.py        — yfinance 下载封装
-    cache.py             — Parquet 本地缓存
-    synthetic.py         — 合成 LETF 价格重建
+    registry.py              — ETF 元数据注册表
+    downloader.py            — yfinance 下载封装
+    cache.py                 — Parquet 本地缓存
+    synthetic.py             — 合成 LETF 价格重建
   signals/
-    base.py              — SignalGenerator Protocol
-    ma.py                — SMA / EMA / WMA 统一计算
-    sma_bare.py          — 裸均线信号
-    sma_buffered.py      — 非对称缓冲带信号
-    composite.py         — 多信号组合器
-  positioning/           — 仓位管理 (binary / tiered / linear)
+    base.py                  — SignalGenerator Protocol
+    ma.py                    — SMA / EMA / WMA 统一计算
+    sma_bare.py              — 裸均线信号
+    sma_buffered.py          — 非对称缓冲带信号
+    composite.py             — 多信号组合器
+  positioning/               — 仓位管理 (binary / tiered / linear)
   engine/
-    portfolio.py         — BacktestResult / Trade dataclass
-    backtest.py          — 回测主循环 run_backtest()
-    transition.py        — 过渡引擎 (即时切换 / DCA 状态机)
+    portfolio.py             — BacktestResult / Trade dataclass
+    backtest.py              — 回测主循环 run_backtest()
+    transition.py            — 过渡引擎 (即时切换 / DCA 状态机)
   analytics/
-    metrics.py           — 核心绩效指标 compute_metrics()
-    drawdown.py          — 回撤深度分析 (DrawdownEvent / Top-N / 滚动 MaxDD)
-    rolling.py           — 滚动窗口分析 (CAGR / Sharpe / Beta / 相关性)
-    crisis.py            — 危机分析 (4 个预定义窗口)
-    comparison.py        — 多策略对比表
+    metrics.py               — 核心绩效指标 compute_metrics()
+    drawdown.py              — 回撤深度分析
+    rolling.py               — 滚动窗口分析
+    crisis.py                — 危机分析 (4 个预定义窗口)
+    comparison.py            — 多策略对比表
   reporting/
-    terminal.py          — Rich 终端表格
-    charts.py            — Plotly 交互图表
-    html_report.py       — 自包含 HTML 报告
-data/
-  raw/                   — 原始下载数据 (Parquet)
-  full/                  — 合成+真实合并的完整序列 (1993~2026)
-docs/
-  需求.md               — 策略需求与回测框架规格
-  开发文档.md            — 技术架构与实现计划
+    terminal.py              — Rich 终端表格
+    charts.py                — Plotly 交互图表
+    html_report.py           — 自包含 HTML 报告
+data/full/                   — 合成+真实合并的完整序列 (1993~2026)
+tests/                       — 275 个测试 (unit / integration / property / extreme / golden)
+  golden/                    — Golden File 基线 (JSON)
 ```
-
-## 系统数据流
-
-```
-SignalGenerator  →  Regime 枚举
-Regime + 偏离度  →  Allocator  →  多资产权重 dict
-权重 dict        →  Transition  →  实际执行权重 (含 DCA)
-执行权重         →  Engine      →  组合收益
-组合收益         →  Analytics / Report
-```
-
-## 策略评估维度
-
-| 维度 | 对比内容 |
-|------|----------|
-| 危机类型适配 | 2000 阴跌 / 2008 崩盘 / 2020 V反 / 2022 通胀熊市 |
-| Risk-off 设计 | 现金 vs SGOV vs 1x 底层标的；即时切换 vs DCA 过渡 |
-| 信号增强 | 裸 SMA / 缓冲带 / VIX 熔断 / 周线 MACD / 泡沫偏离保镖 |
-| 杠杆档位 | 2x (SSO/QLD) vs 3x (TQQQ/UPRO) 收益/回撤/恢复期 |
-
-## 输出指标
-
-CAGR、最大回撤、Sharpe / Sortino / Calmar / Omega Ratio、VaR / CVaR、Alpha / Beta / Information Ratio、交易次数、胜率、盈亏比等。
 
 ## 实现进度
 
 | Phase | 内容 | 状态 |
 |-------|------|------|
-| 1 | 基础设施 (配置 / 注册表 / 下载 / 缓存 / 合成) | ✅ 完成 |
-| 2 | 均线与信号 (SMA/EMA/WMA / 裸均线 / 缓冲带 / 组合器) | ✅ 完成 |
-| 3 | 仓位管理 (binary / tiered / linear) | ✅ 完成 |
-| 4 | 回测引擎 (主循环 / DCA 状态机) | ✅ 完成 |
-| 5 | 分析与报告 (指标 / 回撤 / 滚动 / 危机 / 图表) | ✅ 完成 |
-| 6 | 集成 (CLI / YAML 配置 / Golden File) | 待开发 |
+| 1 | 基础设施 (配置 / 注册表 / 下载 / 缓存 / 合成) | ✅ |
+| 2 | 均线与信号 (SMA/EMA/WMA / 裸均线 / 缓冲带 / 组合器) | ✅ |
+| 3 | 仓位管理 (binary / tiered / linear) | ✅ |
+| 4 | 回测引擎 (主循环 / DCA 状态机) | ✅ |
+| 5 | 分析与报告 (指标 / 回撤 / 滚动 / 危机 / 图表) | ✅ |
+| 6 | 集成 (CLI / YAML 配置 / Golden File) | ✅ |
 | 7 | 高级信号 (VIX 熔断 / MACD 确认 / 泡沫偏离保镖) | 待开发 |
-
-当前共 263 个测试通过（239 unit + 11 integration + 6 property + 7 extreme）。详见 [PROGRESS.md](PROGRESS.md)。
 
 ## 技术栈
 

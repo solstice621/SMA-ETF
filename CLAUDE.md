@@ -46,8 +46,12 @@ docs/
 data/
   raw/                           — 原始下载数据 (指数 + ETF 的 Parquet 文件)
   full/                          — 合成+真实合并后的完整序列 (1993~2026, 回测直接读取)
+configs/
+  default.yaml                   — 默认策略组合配置 (5 策略, Phase 6)
 src/smaetf/
   __init__.py
+  __main__.py                    — python -m smaetf 入口
+  cli.py                         — CLI 主逻辑 (YAML 解析 + 回测编排 + 报告输出)
   config.py                      — 核心 dataclass 定义 (Regime, BacktestConfig, StrategyConfig 等)
   data/
     registry.py                  — ETF 元数据注册表 (1x/2x/3x 全系列)
@@ -96,9 +100,12 @@ tests/
   test_terminal.py                — 终端输出测试 (5 unit)
   test_charts_report.py           — 图表+HTML报告测试 (5 unit)
   test_analytics_integration.py   — Phase 5 集成测试 (3 integration)
+  test_e2e.py                     — Phase 6 端到端集成测试 (9 integration)
+  test_golden.py                  — Golden File 回归测试 (3 golden)
+  golden/                         — Golden File 基线数据 (binary/tiered/linear.json)
 ```
 
-Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）和 Phase 5（分析与报告）已完成，正在进入 Phase 6。当前共 263 个测试全部通过（239 unit + 11 integration + 6 property + 7 extreme）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）和 Phase 6（集成）已完成，正在进入 Phase 7。当前共 275 个测试全部通过（248 unit + 20 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 
