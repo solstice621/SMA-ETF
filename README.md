@@ -17,6 +17,12 @@ SPY 收盘价 < 200 SMA × 0.97  →  切换至防御资产（如 QQQ / SPY / SG
 - **信号组合器**：多信号取最保守 Regime（RISK_OFF > DOWNGRADE_TO_1X > RISK_ON）
 - **合成 LETF 数据**：基于底层指数日收益率重建 1993 年起的杠杆 ETF 价格（含融资成本建模）
 - **全系列资产**：SPY/SSO/UPRO（标普系列）+ QQQ/QLD/TQQQ（纳指系列）
+- **多种仓位管理**：二元切换 / 阶梯式 / 线性渐进，支持 DOWNGRADE_TO_1X 降档
+- **回测引擎**：逐日主循环，shift(1) 前视偏差防护，DCA 过渡状态机（immediate/6mo/12mo）
+- **完整绩效分析**：CAGR / MaxDD / Sharpe / Sortino / Calmar / Omega / Alpha / Beta / VaR / CVaR
+- **回撤分析**：Top-N 回撤事件、水下图、滚动最大回撤
+- **危机分析**：4 个预定义危机窗口（互联网泡沫 / 金融危机 / COVID / 通胀熊市）
+- **报告输出**：Rich 终端表格 + Plotly 交互图表 + 自包含 HTML 报告
 
 ## 快速开始
 
@@ -26,7 +32,7 @@ git clone <repo-url> && cd smaetf
 pip install -e ".[dev]"
 
 # 运行全部测试，确认安装正确
-python3 -m pytest tests/ -m "unit or integration" -v
+python3 -m pytest tests/ -m "unit or integration or property or extreme" -v
 ```
 
 ## 使用方法
@@ -177,6 +183,87 @@ print(f"{meta.ticker}: {meta.leverage}x {meta.underlying}, 费率 {meta.expense_
 benchmark = get_primary_benchmark("TQQQ")  # → "QQQ"
 ```
 
+### 9. 运行回测
+
+```python
+from datetime import date
+from smaetf.config import *
+from smaetf.engine import run_backtest
+
+# 构造市场数据 (各资产价格列)
+spy = pd.read_parquet("data/full/SPY.parquet")
+tqqq = pd.read_parquet("data/full/TQQQ.parquet")
+qqq = pd.read_parquet("data/full/QQQ.parquet")
+
+market_data = pd.DataFrame({
+    "SPY": spy["price"],
+    "TQQQ": tqqq["price"],
+    "QQQ": qqq["price"],
+}).dropna()
+
+# 定义策略
+strategy = StrategyConfig(
+    name="TQQQ/QQQ Buffered Binary",
+    signal=SignalConfig(
+        ma=MAConfig(method="sma", window=200),
+        method="buffered",
+        buy_buffer_pct=0.04,
+        sell_buffer_pct=0.03,
+    ),
+    position=PositionConfig(method="binary"),
+    risk_on_asset="TQQQ",
+    risk_off=RiskOffConfig(asset="QQQ", transition="immediate"),
+    start_date=date(1995, 1, 3),
+    initial_capital=10_000.0,
+)
+
+result = run_backtest(strategy, BacktestConfig(), market_data)
+print(f"终值: ${result.nav.iloc[-1]:,.0f}")
+print(f"交易次数: {len(result.trades)}")
+```
+
+### 10. 计算绩效指标
+
+```python
+from smaetf.analytics import compute_metrics
+
+spy_returns = market_data["SPY"].pct_change().fillna(0.0)
+qqq_returns = market_data["QQQ"].pct_change().fillna(0.0)
+
+metrics = compute_metrics(
+    result,
+    benchmark_returns=qqq_returns,  # Alpha/IR 基准
+    spy_returns=spy_returns,         # Beta 基准
+    risk_free_rate=0.04,             # 无风险利率
+)
+print(f"CAGR: {metrics['cagr']:.2%}")
+print(f"MaxDD: {metrics['max_drawdown']:.2%}")
+print(f"Sharpe: {metrics['sharpe_ratio']:.2f}")
+```
+
+### 11. 回撤分析
+
+```python
+from smaetf.analytics import compute_drawdown_series, find_drawdown_events
+
+dd = compute_drawdown_series(result.nav)
+events = find_drawdown_events(result.nav, threshold=-0.10)
+for e in events[:5]:
+    print(f"{e.peak_date} → {e.trough_date}: {e.depth:.1%} (水下 {e.underwater_days} 天)")
+```
+
+### 12. 终端报告 + HTML 报告
+
+```python
+from smaetf.reporting import print_strategy_summary, generate_html_report
+
+# Rich 终端表格
+print_strategy_summary(metrics, strategy.name)
+
+# 自包含 HTML 报告
+generate_html_report([result], [metrics], "report.html")
+```
+
 ## 项目结构
 
 ```
@@ -194,9 +281,20 @@ src/smaetf/
     sma_buffered.py      — 非对称缓冲带信号
     composite.py         — 多信号组合器
   positioning/           — 仓位管理 (binary / tiered / linear)
-  engine/                — 回测引擎
-  analytics/             — 绩效分析
-  reporting/             — 报告输出 (Rich 终端 + Plotly HTML)
+  engine/
+    portfolio.py         — BacktestResult / Trade dataclass
+    backtest.py          — 回测主循环 run_backtest()
+    transition.py        — 过渡引擎 (即时切换 / DCA 状态机)
+  analytics/
+    metrics.py           — 核心绩效指标 compute_metrics()
+    drawdown.py          — 回撤深度分析 (DrawdownEvent / Top-N / 滚动 MaxDD)
+    rolling.py           — 滚动窗口分析 (CAGR / Sharpe / Beta / 相关性)
+    crisis.py            — 危机分析 (4 个预定义窗口)
+    comparison.py        — 多策略对比表
+  reporting/
+    terminal.py          — Rich 终端表格
+    charts.py            — Plotly 交互图表
+    html_report.py       — 自包含 HTML 报告
 data/
   raw/                   — 原始下载数据 (Parquet)
   full/                  — 合成+真实合并的完整序列 (1993~2026)
@@ -235,12 +333,12 @@ CAGR、最大回撤、Sharpe / Sortino / Calmar / Omega Ratio、VaR / CVaR、Alp
 | 1 | 基础设施 (配置 / 注册表 / 下载 / 缓存 / 合成) | ✅ 完成 |
 | 2 | 均线与信号 (SMA/EMA/WMA / 裸均线 / 缓冲带 / 组合器) | ✅ 完成 |
 | 3 | 仓位管理 (binary / tiered / linear) | ✅ 完成 |
-| 4 | 回测引擎 (主循环 / DCA 状态机) | 待开发 |
-| 5 | 分析与报告 (指标 / 回撤 / 滚动 / 危机 / 图表) | 待开发 |
+| 4 | 回测引擎 (主循环 / DCA 状态机) | ✅ 完成 |
+| 5 | 分析与报告 (指标 / 回撤 / 滚动 / 危机 / 图表) | ✅ 完成 |
 | 6 | 集成 (CLI / YAML 配置 / Golden File) | 待开发 |
 | 7 | 高级信号 (VIX 熔断 / MACD 确认 / 泡沫偏离保镖) | 待开发 |
 
-当前共 147 个测试通过（141 unit + 6 integration）。详见 [PROGRESS.md](PROGRESS.md)。
+当前共 263 个测试通过（239 unit + 11 integration + 6 property + 7 extreme）。详见 [PROGRESS.md](PROGRESS.md)。
 
 ## 技术栈
 

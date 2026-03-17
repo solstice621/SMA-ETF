@@ -67,9 +67,20 @@ src/smaetf/
     tiered.py                    — 阶梯式 Allocator (离散偏离度档位)
     linear.py                    — 线性渐进 Allocator (clamp 插值)
     factory.py                   — 工厂函数 create_allocator()
-  engine/                        — 回测引擎 (Phase 4)
-  analytics/                     — 分析模块 (Phase 5)
-  reporting/                     — 报告输出 (Phase 5)
+  engine/                        — 回测引擎 (Phase 4, 已完成)
+    portfolio.py                 — BacktestResult / Trade dataclass
+    backtest.py                  — 回测主循环 run_backtest() + 信号工厂 create_signal()
+    transition.py                — 过渡引擎 TransitionEngine (immediate/dca_6mo/dca_12mo)
+  analytics/                     — 分析模块 (Phase 5, 已完成)
+    metrics.py                   — 核心绩效指标 compute_metrics() (CAGR/Sharpe/Sortino/Calmar/Omega 等)
+    drawdown.py                  — 回撤深度分析 (DrawdownEvent/Top-N/滚动MaxDD)
+    rolling.py                   — 滚动窗口分析 (滚动CAGR/Sharpe/MaxDD/Beta/Correlation)
+    crisis.py                    — 危机分析 (4个预定义窗口 + 自定义窗口)
+    comparison.py                — 多策略对比表构建
+  reporting/                     — 报告输出 (Phase 5, 已完成)
+    terminal.py                  — Rich 终端表格 (策略摘要/对比/危机/回撤)
+    charts.py                    — Plotly 图表 (净值曲线/水下图/滚动指标/年度回报)
+    html_report.py               — 自包含 HTML 报告生成
 tests/
   test_config.py                 — 配置 dataclass 单元测试 (29 tests)
   test_registry.py               — ETF 注册表单元测试 (13 tests)
@@ -77,9 +88,17 @@ tests/
   test_ma.py                     — SMA/EMA/WMA 均线计算验证 (17 tests)
   test_signals.py                — 信号模块测试: 裸均线 + 缓冲带 + 组合器 + 集成验证 (27 unit + 4 integration)
   test_positioning.py             — 仓位管理模块测试 (33 unit + 2 integration)
+  test_engine.py                  — 回测引擎测试 (26 unit + 2 integration + 6 property + 7 extreme)
+  test_metrics.py                 — 绩效指标测试 (32 unit)
+  test_drawdown.py                — 回撤分析测试 (11 unit)
+  test_rolling.py                 — 滚动分析测试 (8 unit)
+  test_crisis_comparison.py       — 危机分析+对比表测试 (11 unit)
+  test_terminal.py                — 终端输出测试 (5 unit)
+  test_charts_report.py           — 图表+HTML报告测试 (5 unit)
+  test_analytics_integration.py   — Phase 5 集成测试 (3 integration)
 ```
 
-Phase 1（基础设施）、Phase 2（均线与信号）和 Phase 3（仓位管理）已完成，正在进入 Phase 4。当前共 147 个测试全部通过（141 unit + 6 integration）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）和 Phase 5（分析与报告）已完成，正在进入 Phase 6。当前共 263 个测试全部通过（239 unit + 11 integration + 6 property + 7 extreme）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 

@@ -44,25 +44,25 @@
 
 | 步骤 | 内容 | 状态 | 备注 |
 |------|------|------|------|
-| 19 | `engine/portfolio.py` — BacktestResult / Trade dataclass | | |
-| 20 | `engine/backtest.py` — 回测主循环 | | |
-| 21 | `engine/transition.py` — 即时切换 / DCA 状态机 | | |
-| 22 | `test_engine.py` | | |
-| 22.1 | **集成验证**：单策略完整回测跑通，输出 BacktestResult，净值曲线合理 | | `@pytest.mark.integration` |
-| 22.2 | **属性测试**：权重和为1、净值非负、无前视偏差等系统不变量 | | `@pytest.mark.property` |
-| 22.3 | **极端输入测试**：横盘/暴跌/极短数据/每日反转等边界场景 | | `@pytest.mark.extreme` |
+| 19 | `engine/portfolio.py` — BacktestResult / Trade dataclass | ✅ | Trade(买卖循环) + BacktestResult(完整输出容器) |
+| 20 | `engine/backtest.py` — 回测主循环 | ✅ | run_backtest() + create_signal() 工厂，含 shift(1) 前视偏差防护 |
+| 21 | `engine/transition.py` — 即时切换 / DCA 状态机 | ✅ | TransitionEngine 支持 immediate/dca_6mo/dca_12mo，含中途反转 |
+| 22 | `test_engine.py` | ✅ | 26 个单元测试通过（dataclass+Transition+Signal工厂+回测主循环） |
+| 22.1 | **集成验证**：单策略完整回测跑通，输出 BacktestResult，净值曲线合理 | ✅ | 2 个集成测试（真实数据需 data/full/ + 合成 V 型走势）；`@pytest.mark.integration` |
+| 22.2 | **属性测试**：权重和为1、净值非负、无前视偏差等系统不变量 | ✅ | 6 个属性测试通过；`@pytest.mark.property` |
+| 22.3 | **极端输入测试**：横盘/暴跌/极短数据/每日反转等边界场景 | ✅ | 7 个极端测试通过（含 DCA 过渡）；`@pytest.mark.extreme` |
 
 ## Phase 5: 分析与报告
 
 | 步骤 | 内容 | 状态 | 备注 |
 |------|------|------|------|
-| 23 | `analytics/metrics.py` — 全套绩效指标 + `test_metrics.py` | | |
-| 24 | `analytics/drawdown.py` — 回撤深度分析 | | |
-| 25 | `analytics/rolling.py` — 滚动窗口分析 | | |
-| 26 | `analytics/crisis.py` + `analytics/comparison.py` | | |
-| 27 | `reporting/terminal.py` — Rich 终端输出 | | |
-| 28 | `reporting/charts.py` + `reporting/html_report.py` | | |
-| 28.1 | **集成验证**：回测结果 → 全套指标 → 终端输出，数值与手算一致 | | `@pytest.mark.integration` |
+| 23 | `analytics/metrics.py` — 全套绩效指标 + `test_metrics.py` | ✅ | 32 个单元测试通过（收益/风险/风险调整/交易统计/基准比较） |
+| 24 | `analytics/drawdown.py` — 回撤深度分析 | ✅ | 11 个单元测试通过（DrawdownEvent/回撤序列/Top-N/滚动MaxDD） |
+| 25 | `analytics/rolling.py` — 滚动窗口分析 | ✅ | 8 个单元测试通过（滚动CAGR/Sharpe/MaxDD/Beta/Correlation） |
+| 26 | `analytics/crisis.py` + `analytics/comparison.py` | ✅ | 11 个单元测试通过（4预定义危机窗口/对比表/DataFrame构建） |
+| 27 | `reporting/terminal.py` — Rich 终端输出 | ✅ | 5 个单元测试通过（策略摘要/对比表/危机表/回撤表不崩溃） |
+| 28 | `reporting/charts.py` + `reporting/html_report.py` | ✅ | 5 个单元测试通过（Plotly Figure生成/HTML文件写出） |
+| 28.1 | **集成验证**：回测结果 → 全套指标 → 终端输出，数值与手算一致 | ✅ | 3 个集成测试通过（手算验证+终端输出+端到端全流程）；`@pytest.mark.integration` |
 
 ## Phase 6: 集成
 
