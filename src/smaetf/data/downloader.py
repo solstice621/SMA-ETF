@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import date
 
 import pandas as pd
@@ -14,6 +15,10 @@ import yfinance as yf
 from smaetf.data.cache import read_cache, write_cache
 
 logger = logging.getLogger(__name__)
+
+# 下载重试配置
+_MAX_RETRIES = 3
+_RETRY_DELAY_SECS = 10
 
 
 def download_prices(
@@ -43,16 +48,26 @@ def download_prices(
 
     logger.info("正在下载 %s (%s ~ %s)...", ticker, start_str, end_str)
 
-    # yfinance 下载
-    raw = yf.download(
-        ticker,
-        start=start_str,
-        end=end_str,
-        auto_adjust=False,
-        progress=False,
-    )
+    # yfinance 下载（含 rate limit 重试）
+    raw = pd.DataFrame()
+    for attempt in range(1, _MAX_RETRIES + 1):
+        raw = yf.download(
+            ticker,
+            start=start_str,
+            end=end_str,
+            auto_adjust=False,
+            progress=False,
+        )
+        if len(raw) > 0:
+            break
+        if attempt < _MAX_RETRIES:
+            logger.warning(
+                "%s 下载为空（可能被限速），%d 秒后重试 (%d/%d)...",
+                ticker, _RETRY_DELAY_SECS, attempt, _MAX_RETRIES,
+            )
+            time.sleep(_RETRY_DELAY_SECS)
 
-    if raw.empty:
+    if raw.empty or len(raw) == 0:
         raise ValueError(f"下载 {ticker} 失败: 未获取到数据 ({start_str} ~ {end_str})")
 
     # 处理 MultiIndex columns（yfinance 有时返回多级列）
