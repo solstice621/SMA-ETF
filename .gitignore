@@ -7,3 +7,5 @@ build/
 .venv/
 .pytest_cache/
 *.parquet.bak
+output/
+.idea/
