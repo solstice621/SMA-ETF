@@ -61,7 +61,12 @@ src/smaetf/
     sma_bare.py                  — 裸均线信号 (价格 > MA → RISK_ON)
     sma_buffered.py              — 非对称缓冲带信号 (状态机，滞后性减少 whipsaw)
     composite.py                 — 信号组合器 (多信号取最保守 Regime)
-  positioning/                   — 仓位管理模块 (Phase 3)
+  positioning/                   — 仓位管理模块 (Phase 3, 已完成)
+    base.py                      — Allocator Protocol (runtime_checkable)
+    binary.py                    — 二元切换 Allocator (RISK_ON/DOWNGRADE/RISK_OFF)
+    tiered.py                    — 阶梯式 Allocator (离散偏离度档位)
+    linear.py                    — 线性渐进 Allocator (clamp 插值)
+    factory.py                   — 工厂函数 create_allocator()
   engine/                        — 回测引擎 (Phase 4)
   analytics/                     — 分析模块 (Phase 5)
   reporting/                     — 报告输出 (Phase 5)
@@ -71,9 +76,10 @@ tests/
   test_synthetic.py              — 合成 LETF 数学验证 (22 tests)
   test_ma.py                     — SMA/EMA/WMA 均线计算验证 (17 tests)
   test_signals.py                — 信号模块测试: 裸均线 + 缓冲带 + 组合器 + 集成验证 (27 unit + 4 integration)
+  test_positioning.py             — 仓位管理模块测试 (33 unit + 2 integration)
 ```
 
-Phase 1（基础设施）和 Phase 2（均线与信号）已完成，正在进入 Phase 3。当前共 112 个测试全部通过（108 unit + 4 integration）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）和 Phase 3（仓位管理）已完成，正在进入 Phase 4。当前共 147 个测试全部通过（141 unit + 6 integration）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 

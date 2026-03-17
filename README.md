@@ -234,13 +234,13 @@ CAGR、最大回撤、Sharpe / Sortino / Calmar / Omega Ratio、VaR / CVaR、Alp
 |-------|------|------|
 | 1 | 基础设施 (配置 / 注册表 / 下载 / 缓存 / 合成) | ✅ 完成 |
 | 2 | 均线与信号 (SMA/EMA/WMA / 裸均线 / 缓冲带 / 组合器) | ✅ 完成 |
-| 3 | 仓位管理 (binary / tiered / linear) | 待开发 |
+| 3 | 仓位管理 (binary / tiered / linear) | ✅ 完成 |
 | 4 | 回测引擎 (主循环 / DCA 状态机) | 待开发 |
 | 5 | 分析与报告 (指标 / 回撤 / 滚动 / 危机 / 图表) | 待开发 |
 | 6 | 集成 (CLI / YAML 配置 / Golden File) | 待开发 |
 | 7 | 高级信号 (VIX 熔断 / MACD 确认 / 泡沫偏离保镖) | 待开发 |
 
-当前共 112 个测试通过（108 unit + 4 integration）。详见 [PROGRESS.md](PROGRESS.md)。
+当前共 147 个测试通过（141 unit + 6 integration）。详见 [PROGRESS.md](PROGRESS.md)。
 
 ## 技术栈
 

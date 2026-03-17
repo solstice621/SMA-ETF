@@ -32,13 +32,13 @@
 
 | 步骤 | 内容 | 状态 | 备注 |
 |------|------|------|------|
-| 13 | `positioning/base.py` — Allocator Protocol + PositionInput | | |
-| 14 | `positioning/binary.py` — 二元切换（多资产权重） | | |
-| 15 | `positioning/tiered.py` — 阶梯式（多资产权重） | | |
-| 16 | `positioning/linear.py` — 线性渐进（多资产权重） | | |
-| 17 | `positioning/factory.py` — 工厂函数 | | |
-| 18 | `test_positioning.py` | | |
-| 18.1 | **集成验证**：信号 → Allocator → 权重 dict，端到端数据流通畅 | | `@pytest.mark.integration` |
+| 13 | `positioning/base.py` — Allocator Protocol + PositionInput | ✅ | runtime_checkable Protocol |
+| 14 | `positioning/binary.py` — 二元切换（多资产权重） | ✅ | 支持 RISK_ON/DOWNGRADE_TO_1X/RISK_OFF 三态 |
+| 15 | `positioning/tiered.py` — 阶梯式（多资产权重） | ✅ | 离散阶梯状，RISK_OFF/DOWNGRADE 覆盖偏离度 |
+| 16 | `positioning/linear.py` — 线性渐进（多资产权重） | ✅ | clamp 线性插值，RISK_OFF/DOWNGRADE 覆盖 |
+| 17 | `positioning/factory.py` — 工厂函数 | ✅ | 自动从 registry 解析 primary_1x |
+| 18 | `test_positioning.py` | ✅ | 33 个单元测试通过（Protocol+Binary+Tiered+Linear+Factory） |
+| 18.1 | **集成验证**：信号 → Allocator → 权重 dict，端到端数据流通畅 | ✅ | 2 个集成测试通过；Binary + Tiered 均验证真实 SPY 数据流 |
 
 ## Phase 4: 回测引擎
 
