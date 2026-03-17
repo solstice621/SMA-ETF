@@ -442,6 +442,11 @@ def run(
         "--verbose", "-v",
         help="启用详细日志",
     ),
+    allow_synthetic: bool = typer.Option(
+        False,
+        "--allow-synthetic",
+        help="允许使用合成数据回测（不自动推迟 start_date 到真实数据日期）",
+    ),
 ) -> None:
     """加载 YAML 配置并运行回测"""
     # 日志级别
@@ -479,7 +484,10 @@ def run(
                   f"{len(market_data)} 行 × {len(market_data.columns)} 列")
 
     # 调整策略 start_date 到真实数据开始日期
-    strategies = _adjust_strategies_for_real_data(strategies, real_start_dates)
+    if not allow_synthetic:
+        strategies = _adjust_strategies_for_real_data(strategies, real_start_dates)
+    else:
+        console.print("  [yellow]--allow-synthetic: 使用合成数据，不调整 start_date[/yellow]")
     for s in strategies:
         console.print(f"  {s.name}: 回测起始 {s.start_date} ({s.risk_on_asset})")
 

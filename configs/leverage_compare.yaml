@@ -1,0 +1,67 @@
+# 2x/3x 标普+纳指 — SPY 200 SMA ±4% 对称缓冲带
+# 对比 4 个杠杆标的在同一信号下的表现
+# 统一起始日 1995-01-03，使用合成数据覆盖完整周期
+
+backtest:
+  annual_trading_days: 252
+  commission_bps: 0.0
+  slippage_bps: 0.0
+
+benchmarks:
+  - SPY
+  - QQQ
+
+strategies:
+  # --- 标普 500 系列 ---
+  - name: "SSO 2x SP500"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.04
+    position:
+      method: binary
+    risk_on_asset: SSO
+    risk_off: { asset: SPY, transition: immediate }
+    start_date: 1995-01-03
+
+  - name: "UPRO 3x SP500"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.04
+    position:
+      method: binary
+    risk_on_asset: UPRO
+    risk_off: { asset: SPY, transition: immediate }
+    start_date: 1995-01-03
+
+  # --- 纳斯达克 100 系列 ---
+  - name: "QLD 2x NDX"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.04
+    position:
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: QQQ, transition: immediate }
+    start_date: 1995-01-03
+
+  - name: "TQQQ 3x NDX"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.04
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+    start_date: 1995-01-03
