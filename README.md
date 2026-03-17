@@ -21,17 +21,160 @@ SPY 收盘价 < 200 SMA × 0.97  →  切换至防御资产（如 QQQ / SPY / SG
 ## 快速开始
 
 ```bash
-# 安装
+# 克隆并安装
+git clone <repo-url> && cd smaetf
 pip install -e ".[dev]"
 
-# 运行单元测试
-python3 -m pytest tests/ -m unit -v
-
-# 运行集成测试
-python3 -m pytest tests/ -m integration -v
-
-# 运行全部测试
+# 运行全部测试，确认安装正确
 python3 -m pytest tests/ -m "unit or integration" -v
+```
+
+## 使用方法
+
+> CLI 入口将在 Phase 6 实现。当前通过 Python API 使用。
+
+### 1. 读取预置数据
+
+项目内置 1993~2026 年的完整价格数据（合成 + 真实合并），位于 `data/full/`：
+
+```python
+import pandas as pd
+
+# 读取 SPY 完整价格序列 (1993-01-05 ~ 2026-03-16)
+spy = pd.read_parquet("data/full/SPY.parquet")
+print(spy.head())
+#                 price    return source_type
+# 1993-01-05  99.778710 -0.002213   synthetic
+# 1993-01-06  99.820995  0.000424   synthetic
+# ...
+
+# 可用资产: SPY, SSO, UPRO, QQQ, QLD, TQQQ
+tqqq = pd.read_parquet("data/full/TQQQ.parquet")
+```
+
+### 2. 计算均线
+
+```python
+from smaetf.config import MAConfig
+from smaetf.signals.ma import compute_ma
+
+spy = pd.read_parquet("data/full/SPY.parquet")
+prices = spy["price"]
+
+# SMA 200
+sma200 = compute_ma(prices, MAConfig(method="sma", window=200))
+
+# EMA 200
+ema200 = compute_ma(prices, MAConfig(method="ema", window=200))
+
+# WMA 50 (线性加权)
+wma50 = compute_ma(prices, MAConfig(method="wma", window=50))
+```
+
+### 3. 生成交易信号
+
+```python
+from smaetf.config import MAConfig, SignalConfig, SignalContext
+from smaetf.signals import BareMASignal, BufferedMASignal
+
+spy = pd.read_parquet("data/full/SPY.parquet")
+market_data = pd.DataFrame({"SPY": spy["price"]})
+
+ctx = SignalContext(
+    signal_source="SPY",
+    risk_on_asset="TQQQ",
+    strategy_name="demo",
+)
+
+# 裸均线信号: 价格 > MA → RISK_ON, 否则 → RISK_OFF
+bare = BareMASignal(SignalConfig(
+    ma=MAConfig(method="sma", window=200),
+    method="bare",
+))
+bare_signals = bare.generate(market_data, ctx)
+
+# 缓冲带信号: +4% 买入 / -3% 卖出, 中间保持 (减少 whipsaw)
+buffered = BufferedMASignal(SignalConfig(
+    ma=MAConfig(method="sma", window=200),
+    method="buffered",
+    buy_buffer_pct=0.04,
+    sell_buffer_pct=0.03,
+))
+buffered_signals = buffered.generate(market_data, ctx)
+
+# 查看信号切换
+print(buffered_signals.value_counts())
+# risk_on     6082
+# risk_off    2274
+```
+
+### 4. 组合多个信号
+
+```python
+from smaetf.signals import CompositeSignal
+
+# 多信号取最保守: RISK_OFF > DOWNGRADE_TO_1X > RISK_ON
+composite = CompositeSignal([bare, buffered])
+combined = composite.generate(market_data, ctx)
+```
+
+### 5. 查看信号时间线
+
+```python
+from smaetf.config import Regime
+
+signals = buffered_signals.loc["1995":"2025"]
+transitions = signals[signals != signals.shift(1)].iloc[1:]
+
+for date, regime in transitions.items():
+    action = "买入" if regime == Regime.RISK_ON else "卖出"
+    print(f"{date.strftime('%Y-%m-%d')}  {action}")
+
+# 1995-10-16  买入
+# 1998-08-31  卖出
+# 1998-11-02  买入
+# ...
+# 2023-02-01  买入
+# 2025-03-13  卖出
+```
+
+### 6. 下载最新数据
+
+```python
+from smaetf.data.downloader import download_prices
+
+# 从 yfinance 下载 (自动 Parquet 缓存, 24h TTL)
+spy_latest = download_prices("SPY", start="2020-01-01")
+print(spy_latest.tail())
+```
+
+### 7. 合成杠杆 ETF 数据
+
+```python
+from smaetf.data.synthetic import compute_synthetic_returns, returns_to_prices
+
+# 用标普指数日收益率合成 3x 杠杆 ETF
+spy = pd.read_parquet("data/full/SPY.parquet")
+synthetic_ret = compute_synthetic_returns(
+    underlying_returns=spy["return"],
+    leverage=3.0,
+    expense_ratio=0.0091,       # UPRO 管理费
+    financing_spread=0.012,     # UPRO 融资利差
+)
+synthetic_prices = returns_to_prices(synthetic_ret, initial_price=100.0)
+```
+
+### 8. 查询 ETF 元数据
+
+```python
+from smaetf.data.registry import ASSET_REGISTRY, get_asset, get_primary_benchmark
+
+meta = get_asset("TQQQ")
+print(f"{meta.ticker}: {meta.leverage}x {meta.underlying}, 费率 {meta.expense_ratio}")
+# TQQQ: 3.0x ^NDX, 费率 0.0097
+
+# 查询同族 1x 基准
+benchmark = get_primary_benchmark("TQQQ")  # → "QQQ"
 ```
 
 ## 项目结构
