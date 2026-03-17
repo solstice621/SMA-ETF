@@ -1,2 +1,9 @@
 .DS_Store
 __pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+*.parquet.bak

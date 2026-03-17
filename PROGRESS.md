@@ -14,7 +14,7 @@
 | 4 | `data/downloader.py` + `data/cache.py` — 数据下载与 Parquet 缓存 | ✅ | 含版本化 cache key (D1_S1_TR1)，24h TTL |
 | 5 | `data/synthetic.py` — LETF 合成重建（含融资成本建模、总回报口径处理） | ✅ | 三级口径处理，合成/真实合并，验证工具 |
 | 6 | `test_synthetic.py` — 合成 vs 真实数据验证 | ✅ | 22 个单元测试通过（含波动率损耗特性测试） |
-| 6.1 | **集成验证**：下载 SPY + TQQQ，合成数据生成 1995-2025 完整序列，Parquet 读写正常 | | `@pytest.mark.integration` |
+| 6.1 | **集成验证**：下载全系列指数+ETF，合成 1993~2026-03-16 完整序列，Parquet 读写正常，合成 vs 真实验证（相关系数 >0.995） | ✅ | 数据已持久化到 `data/raw/` + `data/full/`，详见 ISSUES.md #001 |
 
 ## Phase 2: 均线与信号
 

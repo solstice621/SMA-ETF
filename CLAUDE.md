@@ -36,15 +36,36 @@
 ## 项目结构
 
 ```
+pyproject.toml                   — 项目配置与依赖声明 (hatchling, src layout)
 PROGRESS.md                      — 实现进度跟踪（与开发文档 §10 的 7 阶段 34 步对齐）
 ISSUES.md                        — 实现过程中的问题与决策记录
 docs/
   需求.md                        — 策略需求与回测框架规格说明
   趋势策略与杠杆ETF收益研究.md     — SMA + 杠杆 ETF 策略完整研究报告
   开发文档.md                     — 技术架构、实现计划与配置规范（实现时的主要参考）
+data/
+  raw/                           — 原始下载数据 (指数 + ETF 的 Parquet 文件)
+  full/                          — 合成+真实合并后的完整序列 (1993~2026, 回测直接读取)
+src/smaetf/
+  __init__.py
+  config.py                      — 核心 dataclass 定义 (Regime, BacktestConfig, StrategyConfig 等)
+  data/
+    registry.py                  — ETF 元数据注册表 (1x/2x/3x 全系列)
+    downloader.py                — yfinance 下载封装
+    cache.py                     — Parquet 本地缓存
+    synthetic.py                 — 合成 LETF 价格重建
+  signals/                       — 信号模块 (Phase 2)
+  positioning/                   — 仓位管理模块 (Phase 3)
+  engine/                        — 回测引擎 (Phase 4)
+  analytics/                     — 分析模块 (Phase 5)
+  reporting/                     — 报告输出 (Phase 5)
+tests/
+  test_config.py                 — 配置 dataclass 单元测试
+  test_registry.py               — ETF 注册表单元测试
+  test_synthetic.py              — 合成 LETF 数学验证
 ```
 
-项目处于早期实现阶段。开发文档（`docs/开发文档.md`）包含完整的项目结构、核心架构设计（config dataclass、均线算法、ETF 注册表、仓位管理模块、信号引擎、回测引擎数据流）、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）已完成，正在进入 Phase 2。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 
