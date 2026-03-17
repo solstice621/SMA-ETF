@@ -1,0 +1,43 @@
+# Bodyguard 保镖信号示例配置
+#
+# 当参考资产偏离自身均线过高时自动降级：
+#   - 偏离 > bodyguard_downgrade_pct (默认 30%) → DOWNGRADE_TO_1X (如 TQQQ→QQQ)
+#   - 偏离 > bodyguard_exit_pct (默认 40%) → RISK_OFF (退出到 risk_off 资产)
+#
+# bodyguard_source: 参考资产 (默认=risk_on_asset 的 1x 底层, 如 TQQQ→QQQ)
+#   可覆盖为任意有数据的 ticker, 例如 "SPY"
+
+backtest:
+  calendar: XNYS
+  annual_trading_days: 252
+
+benchmarks:
+  - SPY
+  - QQQ
+
+strategies:
+  # TQQQ + bodyguard 信号: QQQ 偏离 200SMA > 30% 降至 1x, > 40% 全退出
+  - name: "TQQQ/QQQ Bodyguard (默认 source=QQQ)"
+    signal:
+      ma: { method: sma, window: 200 }
+      method: bodyguard
+      bodyguard_downgrade_pct: 0.30
+      bodyguard_exit_pct: 0.40
+      # bodyguard_source 省略 → 自动使用 TQQQ 的 1x = QQQ
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+
+  # 同上但指定 bodyguard_source 为 SPY
+  - name: "TQQQ/QQQ Bodyguard (source=SPY)"
+    signal:
+      ma: { method: sma, window: 200 }
+      method: bodyguard
+      bodyguard_downgrade_pct: 0.30
+      bodyguard_exit_pct: 0.40
+      bodyguard_source: SPY
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }

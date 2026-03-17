@@ -14,6 +14,7 @@ import pytest
 
 from smaetf.config import MAConfig, Regime, SignalConfig, SignalContext
 from smaetf.signals.base import SignalGenerator
+from smaetf.signals.bodyguard import BodyguardSignal
 from smaetf.signals.composite import CompositeSignal
 from smaetf.signals.sma_bare import BareMASignal
 from smaetf.signals.sma_buffered import BufferedMASignal
@@ -510,6 +511,251 @@ class TestComposite:
             comp_level = {Regime.RISK_ON: 0, Regime.DOWNGRADE_TO_1X: 1, Regime.RISK_OFF: 2}
             assert comp_level[result.iloc[i]] >= comp_level[bare_result.iloc[i]]
             assert comp_level[result.iloc[i]] >= comp_level[buffered_result.iloc[i]]
+
+
+# ---------------------------------------------------------------------------
+# BodyguardSignal 测试
+# ---------------------------------------------------------------------------
+
+class TestBodyguard:
+
+    @pytest.mark.unit
+    def test_implements_protocol(self):
+        """BodyguardSignal 满足 SignalGenerator Protocol"""
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=5),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.30,
+            bodyguard_exit_pct=0.40,
+        )
+        gen = BodyguardSignal(config)
+        assert isinstance(gen, SignalGenerator)
+
+    @pytest.mark.unit
+    def test_below_downgrade_all_risk_on(self):
+        """偏离 < downgrade_pct → 全部 RISK_ON"""
+        # SMA window=3, 价格稳定在 100 附近，偏离远小于 30%
+        prices = [100, 100, 100, 105, 110, 108, 103, 102, 101, 100]
+        data = _make_market_data(prices, col="QQQ")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=3),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.30,
+            bodyguard_exit_pct=0.40,
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",
+            strategy_name="test",
+        )
+        result = gen.generate(data, ctx)
+        # 所有日偏离 < 30% → 全部 RISK_ON
+        assert all(r == Regime.RISK_ON for r in result)
+
+    @pytest.mark.unit
+    def test_downgrade_and_exit_thresholds(self):
+        """用低阈值验证 DOWNGRADE_TO_1X 和 RISK_OFF 分别在正确区间触发"""
+        # 使用 downgrade=0.10, exit=0.20
+        # 价格序列: [100]*5, 112, 125
+        # idx 5: SMA(5)=mean(100,100,100,100,112)=102.4, dev=(112-102.4)/102.4≈0.094 → RISK_ON
+        # 需要 MA 稳定在 100
+        # 直接用窗口内全为 100 的场景:
+        # prices = [100]*10 + [113, 125]
+        # idx 10: SMA(10)=100, dev=(113-100)/100=0.13 → DOWNGRADE (>0.10, <0.20)
+        # idx 11: SMA(10)=mean(100*9+113)/10=101.3, dev=(125-101.3)/101.3≈0.234 → RISK_OFF (>0.20)
+        prices = [100] * 10 + [113, 125]
+        data = _make_market_data(prices, col="QQQ")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.10,
+            bodyguard_exit_pct=0.20,
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",
+            strategy_name="test",
+        )
+        result = gen.generate(data, ctx)
+
+        # 前 9 日: 预热期 → RISK_ON
+        for i in range(9):
+            assert result.iloc[i] == Regime.RISK_ON, f"预热期 idx {i} 应为 RISK_ON"
+
+        # idx 9: MA=100, price=100, dev=0 → RISK_ON
+        assert result.iloc[9] == Regime.RISK_ON
+
+        # idx 10: MA=mean(100*9+113)/10=101.3, price=113, dev≈0.1155 → DOWNGRADE (>0.10)
+        assert result.iloc[10] == Regime.DOWNGRADE_TO_1X
+
+        # idx 11: MA=mean(100*8+113+125)/10=103.8, price=125, dev≈0.204 → RISK_OFF (>0.20)
+        assert result.iloc[11] == Regime.RISK_OFF
+
+    @pytest.mark.unit
+    def test_warmup_is_risk_on(self):
+        """预热期（MA=NaN）全部为 RISK_ON（保护层不应在预热期限制）"""
+        prices = list(range(1, 21))
+        data = _make_market_data(prices, col="QQQ")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.30,
+            bodyguard_exit_pct=0.40,
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",
+            strategy_name="test",
+        )
+        result = gen.generate(data, ctx)
+        # 前 9 日 MA=NaN → RISK_ON
+        for i in range(9):
+            assert result.iloc[i] == Regime.RISK_ON
+
+    @pytest.mark.unit
+    def test_custom_thresholds(self):
+        """自定义阈值 (5%/15%) 正常工作"""
+        prices = [100] * 10 + [108]
+        data = _make_market_data(prices, col="QQQ")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.05,
+            bodyguard_exit_pct=0.15,
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",
+            strategy_name="test",
+        )
+        result = gen.generate(data, ctx)
+        # idx 10: MA=mean(100*9+108)/10=100.8, dev=(108-100.8)/100.8≈0.0714 → DOWNGRADE (>0.05)
+        assert result.iloc[10] == Regime.DOWNGRADE_TO_1X
+
+    @pytest.mark.unit
+    def test_custom_bodyguard_source(self):
+        """bodyguard_source 覆盖默认参考资产"""
+        prices_spy = [100] * 10 + [150]  # SPY 大涨
+        prices_qqq = [100] * 11           # QQQ 不动
+        idx = pd.bdate_range("2020-01-01", periods=11, freq="B")
+        data = pd.DataFrame({"SPY": prices_spy, "QQQ": prices_qqq}, index=idx)
+
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.10,
+            bodyguard_exit_pct=0.20,
+            bodyguard_source="SPY",  # 用 SPY 而非默认的 QQQ
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",  # 默认 source 会是 QQQ（1x），但 override 了
+            strategy_name="test",
+        )
+        result = gen.generate(data, ctx)
+        # 看 SPY: idx 10: MA=mean(100*9+150)/10=105, dev=(150-105)/105≈0.4286 → RISK_OFF
+        assert result.iloc[10] == Regime.RISK_OFF
+
+    @pytest.mark.unit
+    def test_default_source_uses_1x(self):
+        """默认参考资产 = risk_on_asset 的 1x 底层"""
+        # TQQQ 的 1x = QQQ (通过 get_primary_benchmark)
+        prices = [100] * 10 + [100]
+        data = _make_market_data(prices, col="QQQ")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.30,
+            bodyguard_exit_pct=0.40,
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",  # 1x = QQQ
+            strategy_name="test",
+        )
+        # 应使用 QQQ 列，无需提供 TQQQ 列
+        result = gen.generate(data, ctx)
+        assert len(result) == 11
+        assert all(r == Regime.RISK_ON for r in result)
+
+    @pytest.mark.unit
+    def test_missing_source_raises_keyerror(self):
+        """参考资产缺失 → KeyError"""
+        data = _make_market_data([100, 200, 300], col="SPY")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=2),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.30,
+            bodyguard_exit_pct=0.40,
+            bodyguard_source="AAPL",  # 不在 data 中
+        )
+        gen = BodyguardSignal(config)
+        ctx = _default_context()
+        with pytest.raises(KeyError):
+            gen.generate(data, ctx)
+
+    @pytest.mark.unit
+    def test_composite_with_buffered_and_bodyguard(self):
+        """bodyguard + buffered 组合：取最保守"""
+        # 构造场景: buffered 信号为 RISK_ON，bodyguard 为 DOWNGRADE
+        prices = [100] * 10 + [112]
+        idx = pd.bdate_range("2020-01-01", periods=11, freq="B")
+        data = pd.DataFrame({"SPY": [100] * 10 + [112], "QQQ": prices}, index=idx)
+
+        buffered_config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="buffered",
+            buy_buffer_pct=0.0,
+            sell_buffer_pct=0.0,
+        )
+        bodyguard_config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.10,
+            bodyguard_exit_pct=0.20,
+        )
+        buffered = BufferedMASignal(buffered_config)
+        bodyguard = BodyguardSignal(bodyguard_config)
+        comp = CompositeSignal([buffered, bodyguard])
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",
+            strategy_name="test",
+        )
+        result = comp.generate(data, ctx)
+
+        # idx 10: buffered 看 SPY: dev > 0 with buf=0 → RISK_ON
+        # bodyguard 看 QQQ: dev=(112-101.2)/101.2≈0.1067 → DOWNGRADE
+        # composite 取最保守 → DOWNGRADE_TO_1X
+        assert result.iloc[10] == Regime.DOWNGRADE_TO_1X
+
+    @pytest.mark.unit
+    def test_output_only_valid_regimes(self):
+        """输出仅包含合法 Regime 值"""
+        np.random.seed(42)
+        prices = np.random.uniform(80, 200, 50).tolist()
+        data = _make_market_data(prices, col="QQQ")
+        config = SignalConfig(
+            ma=MAConfig(method="sma", window=10),
+            method="bodyguard",
+            bodyguard_downgrade_pct=0.30,
+            bodyguard_exit_pct=0.40,
+        )
+        gen = BodyguardSignal(config)
+        ctx = SignalContext(
+            signal_source="SPY",
+            risk_on_asset="TQQQ",
+            strategy_name="test",
+        )
+        result = gen.generate(data, ctx)
+        valid_regimes = {Regime.RISK_ON, Regime.DOWNGRADE_TO_1X, Regime.RISK_OFF}
+        assert set(result.unique()).issubset(valid_regimes)
 
 
 # ---------------------------------------------------------------------------

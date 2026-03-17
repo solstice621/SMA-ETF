@@ -82,7 +82,7 @@ def _parse_signal_config(d: dict) -> SignalConfig:
         "method", "buy_buffer_pct", "sell_buffer_pct", "signal_source",
         "vix_rsi_period", "vix_rsi_threshold",
         "macd_fast", "macd_slow", "macd_signal", "macd_timeframe",
-        "bodyguard_downgrade_pct", "bodyguard_exit_pct",
+        "bodyguard_downgrade_pct", "bodyguard_exit_pct", "bodyguard_source",
     ):
         if key in d:
             kwargs[key] = d[key]
@@ -192,6 +192,9 @@ def _collect_tickers(
             tickers.add(get_primary_benchmark(s.risk_on_asset))
         except KeyError:
             pass
+        # bodyguard 自定义参考资产
+        if s.signal.bodyguard_source is not None:
+            tickers.add(s.signal.bodyguard_source)
     return tickers
 
 
@@ -368,6 +371,7 @@ def run_all(
             market_data=market_data,
             config_path=config_path,
             output_dir=output_dir,
+            market_returns=market_returns,
         )
         console.print(f"\n[bold green]完整报告已输出至: {output_dir}[/bold green]")
     else:

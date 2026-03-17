@@ -48,6 +48,7 @@ def generate_full_report(
     market_data: pd.DataFrame,
     config_path: str,
     output_dir: Path,
+    market_returns: pd.DataFrame | None = None,
 ) -> None:
     """一站式生成所有报告
 
@@ -78,24 +79,34 @@ def generate_full_report(
         drawdown_data[r.strategy_name] = find_drawdown_events(r.nav)
 
     # 基准净值和指标
+    initial = results[0].config.initial_capital
     benchmark_navs: dict[str, pd.Series] = {}
     benchmark_metrics: dict[str, dict] = {}
     for bm in benchmarks:
-        if bm in market_data.columns:
+        # 优先用 market_returns 构建 NAV（避免 price 列在合成/真实拼接处的断崖）
+        if market_returns is not None and bm in market_returns.columns:
+            ret = market_returns[bm].dropna()
+            if len(ret) > 1:
+                nav = initial * (1 + ret).cumprod()
+                benchmark_navs[bm] = nav
+                bm_result = _build_benchmark_result(bm, nav, ret, results[0])
+                bm_metrics = compute_metrics(bm_result)
+                benchmark_metrics[bm] = bm_metrics
+        elif bm in market_data.columns:
             prices = market_data[bm].dropna()
             if len(prices) > 1:
-                # 构造归一化净值（和策略同起点对齐）
-                nav = prices / prices.iloc[0] * results[0].config.initial_capital
+                nav = prices / prices.iloc[0] * initial
+                returns = prices.pct_change().fillna(0.0)
                 benchmark_navs[bm] = nav
-
-                # 计算基准指标（用 BacktestResult 适配）
-                bm_result = _build_benchmark_result(bm, prices, results[0])
+                bm_result = _build_benchmark_result(bm, nav, returns, results[0])
                 bm_metrics = compute_metrics(bm_result)
                 benchmark_metrics[bm] = bm_metrics
 
     # SPY 收益率（基准比较）
     spy_returns: pd.Series | None = None
-    if "SPY" in market_data.columns:
+    if market_returns is not None and "SPY" in market_returns.columns:
+        spy_returns = market_returns["SPY"]
+    elif "SPY" in market_data.columns:
         spy_returns = market_data["SPY"].pct_change().fillna(0.0)
 
     # ── 2. PNG 图片 ──────────────────────────────────────────────
@@ -226,17 +237,22 @@ def _safe_filename(name: str) -> str:
 
 def _build_benchmark_result(
     name: str,
-    prices: pd.Series,
+    nav: pd.Series,
+    returns: pd.Series,
     reference: BacktestResult,
 ) -> BacktestResult:
-    """为基准构造一个最小化的 BacktestResult（用于 compute_metrics）"""
+    """为基准构造一个最小化的 BacktestResult（用于 compute_metrics）
+
+    Args:
+        name: 基准名称
+        nav: 预构建的归一化净值序列
+        returns: 预计算的日收益率序列
+        reference: 参考策略结果（提取 config 等元信息）
+    """
     from smaetf.config import Regime
 
-    initial = reference.config.initial_capital
-    nav = prices / prices.iloc[0] * initial
-    returns = prices.pct_change().fillna(0.0)
-    regime = pd.Series(Regime.RISK_ON, index=prices.index)
-    alloc = pd.DataFrame({name: 1.0}, index=prices.index)
+    regime = pd.Series(Regime.RISK_ON, index=nav.index)
+    alloc = pd.DataFrame({name: 1.0}, index=nav.index)
 
     return BacktestResult(
         strategy_name=name,

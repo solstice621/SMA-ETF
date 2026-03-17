@@ -91,5 +91,15 @@
 |------|------|------|------|
 | 32 | `signals/vix_killswitch.py` — VIX RSI 熔断 | | |
 | 33 | `signals/macd_confirm.py` — 周线 MACD 确认 | | |
-| 34 | `signals/bodyguard.py` — 泡沫偏离保镖 | | |
-| 34.1 | **回归验证**：每新增信号后跑 Golden File 回归测试 | | `@pytest.mark.golden` |
+| 34 | `signals/bodyguard.py` — 泡沫偏离保镖 | ✅ | 10 个单元测试通过；支持自定义 bodyguard_source；Golden 回归通过 |
+| 34.1 | **回归验证**：每新增信号后跑 Golden File 回归测试 | ✅ | 3 个 golden 测试不受影响（bodyguard 为新增信号类型） |
+
+---
+
+## 实验记录
+
+> 参数调优实验归档于 `docs/实验记录.md`。每次实验完成后在此更新索引。
+
+| 编号 | 日期 | 主题 | 结论 |
+|------|------|------|------|
+| 001 | 2026-03-17 | 缓冲带宽度：+4%/-3% vs 5%/5% | 保留 +4%/-3% 为默认；QQQ 信号源场景可考虑加宽 |

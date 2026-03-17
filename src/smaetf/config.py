@@ -75,7 +75,7 @@ _SIGNAL_PARAM_GROUPS: dict[str, set[str]] = {
     "buffered":       {"ma", "signal_source", "buy_buffer_pct", "sell_buffer_pct"},
     "vix_killswitch": {"vix_rsi_period", "vix_rsi_threshold"},
     "macd_confirm":   {"ma", "signal_source", "macd_fast", "macd_slow", "macd_signal", "macd_timeframe"},
-    "bodyguard":      {"ma", "bodyguard_downgrade_pct", "bodyguard_exit_pct"},
+    "bodyguard":      {"ma", "bodyguard_downgrade_pct", "bodyguard_exit_pct", "bodyguard_source"},
 }
 
 _VALID_SIGNAL_METHODS = set(_SIGNAL_PARAM_GROUPS.keys())
@@ -85,7 +85,7 @@ _ALL_SIGNAL_PARAMS = {
     "ma", "signal_source", "buy_buffer_pct", "sell_buffer_pct",
     "vix_rsi_period", "vix_rsi_threshold",
     "macd_fast", "macd_slow", "macd_signal", "macd_timeframe",
-    "bodyguard_downgrade_pct", "bodyguard_exit_pct",
+    "bodyguard_downgrade_pct", "bodyguard_exit_pct", "bodyguard_source",
 }
 
 
@@ -108,6 +108,7 @@ class SignalConfig:
     # Bodyguard
     bodyguard_downgrade_pct: float = 0.30
     bodyguard_exit_pct: float = 0.40
+    bodyguard_source: str | None = None   # None=自动用 risk_on_asset 的 1x 底层
 
     def __post_init__(self) -> None:
         if self.method not in _VALID_SIGNAL_METHODS:

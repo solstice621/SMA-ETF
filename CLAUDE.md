@@ -43,11 +43,13 @@ docs/
   需求.md                        — 策略需求与回测框架规格说明
   趋势策略与杠杆ETF收益研究.md     — SMA + 杠杆 ETF 策略完整研究报告
   开发文档.md                     — 技术架构、实现计划与配置规范（实现时的主要参考）
+  实验记录.md                     — 参数调优实验数据归档（缓冲带/信号/仓位等对比）
 data/
   raw/                           — 原始下载数据 (指数 + ETF 的 Parquet 文件)
   full/                          — 合成+真实合并后的完整序列 (1993~2026, 回测直接读取)
 configs/
   default.yaml                   — 默认策略组合配置 (5 策略, Phase 6)
+  bodyguard_example.yaml         — 保镖信号示例配置 (2 策略, Phase 7)
 src/smaetf/
   __init__.py
   __main__.py                    — python -m smaetf 入口
@@ -59,11 +61,12 @@ src/smaetf/
     cache.py                     — Parquet 本地缓存
     synthetic.py                 — 合成 LETF 价格重建
   signals/
-    __init__.py                  — 模块导出 (SignalGenerator, BareMASignal, BufferedMASignal, CompositeSignal)
+    __init__.py                  — 模块导出 (SignalGenerator, BareMASignal, BufferedMASignal, BodyguardSignal, CompositeSignal)
     base.py                      — SignalGenerator Protocol (runtime_checkable)
     ma.py                        — 均线计算: SMA / EMA / WMA 统一接口 compute_ma()
     sma_bare.py                  — 裸均线信号 (价格 > MA → RISK_ON)
     sma_buffered.py              — 非对称缓冲带信号 (状态机，滞后性减少 whipsaw)
+    bodyguard.py                 — 保镖信号 (参考资产偏离 MA 过高时自动降级, Phase 7)
     composite.py                 — 信号组合器 (多信号取最保守 Regime)
   positioning/                   — 仓位管理模块 (Phase 3, 已完成)
     base.py                      — Allocator Protocol (runtime_checkable)
@@ -94,7 +97,7 @@ tests/
   test_registry.py               — ETF 注册表单元测试 (13 tests)
   test_synthetic.py              — 合成 LETF 数学验证 (22 tests)
   test_ma.py                     — SMA/EMA/WMA 均线计算验证 (17 tests)
-  test_signals.py                — 信号模块测试: 裸均线 + 缓冲带 + 组合器 + 集成验证 (27 unit + 4 integration)
+  test_signals.py                — 信号模块测试: 裸均线 + 缓冲带 + 保镖 + 组合器 + 集成验证 (37 unit + 4 integration)
   test_positioning.py             — 仓位管理模块测试 (33 unit + 2 integration)
   test_engine.py                  — 回测引擎测试 (26 unit + 2 integration + 6 property + 7 extreme)
   test_metrics.py                 — 绩效指标测试 (32 unit)
@@ -113,7 +116,7 @@ tests/
   golden/                         — Golden File 基线数据 (binary/tiered/linear.json)
 ```
 
-Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，正在进入 Phase 7。当前共 303 个测试全部通过（271 unit + 25 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，Phase 7（高级信号）进行中。当前共 313 个测试全部通过（272 unit + 25 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 
@@ -134,3 +137,17 @@ Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管�
 - **Golden File 回归**（`@pytest.mark.golden`）：Phase 6 建立基线，Phase 7 每新增信号必须跑回归
 
 **开发节奏**：完成一个步骤 → 跑 `pytest -m unit`；完成一个 Phase → 跑 `pytest -m "unit or integration"`
+
+## 实验流程
+
+当用户要求调参对比或跑实验时，按以下流程操作，并将结果归档到 `docs/实验记录.md`：
+
+1. **修改配置**：在 `configs/default.yaml`（或临时 YAML）中调整目标参数
+2. **跑回测**：`python3 -m smaetf <config>.yaml --allow-synthetic`，记录终端输出的关键指标
+3. **恢复配置**：如果修改了 `default.yaml`，跑完后必须还原到原始值
+4. **归档到 `docs/实验记录.md`**：按模板追加新实验条目，包含：
+   - 实验编号（递增）、日期、目的、变量、控制条件
+   - 完整结果表（所有策略 × 所有参数组 × 核心指标：CAGR / 总回报 / MaxDD / Sharpe / Sortino / Calmar / 交易次数 / 胜率）
+   - 如有必要，附危机期对比表
+   - 观察（逐策略差异分析）和结论（推荐 / 不推荐及原因）
+5. **如果实验结论改变了默认参数**：同步更新 `configs/default.yaml` 和本文件中的「核心策略参数」描述

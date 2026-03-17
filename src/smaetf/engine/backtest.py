@@ -23,6 +23,7 @@ from smaetf.config import (
 from smaetf.engine.portfolio import BacktestResult, Trade
 from smaetf.engine.transition import TransitionEngine
 from smaetf.positioning.factory import create_allocator
+from smaetf.signals.bodyguard import BodyguardSignal
 from smaetf.signals.ma import compute_ma
 from smaetf.signals.sma_bare import BareMASignal
 from smaetf.signals.sma_buffered import BufferedMASignal
@@ -37,7 +38,7 @@ _CASH = "cash"
 # 信号工厂
 # ---------------------------------------------------------------------------
 
-def create_signal(config: SignalConfig) -> BareMASignal | BufferedMASignal:
+def create_signal(config: SignalConfig) -> BareMASignal | BufferedMASignal | BodyguardSignal:
     """根据 SignalConfig.method 创建对应的 SignalGenerator
 
     Args:
@@ -54,10 +55,12 @@ def create_signal(config: SignalConfig) -> BareMASignal | BufferedMASignal:
             return BareMASignal(config)
         case "buffered":
             return BufferedMASignal(config)
+        case "bodyguard":
+            return BodyguardSignal(config)
         case _:
             raise ValueError(
                 f"信号方法 '{config.method}' 尚未实现 "
-                f"(bare/buffered 已支持, 其余 Phase 7 实现)"
+                f"(bare/buffered/bodyguard 已支持, 其余 Phase 7 实现)"
             )
 
 

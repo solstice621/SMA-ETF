@@ -298,8 +298,7 @@ class TestCreateSignal:
 
     @pytest.mark.unit
     def test_unsupported_signal_raises(self):
-        cfg = SignalConfig(ma=MAConfig(method="sma"), method="bodyguard",
-                          bodyguard_downgrade_pct=0.30, bodyguard_exit_pct=0.40)
+        cfg = SignalConfig(ma=MAConfig(method="sma"), method="vix_killswitch")
         with pytest.raises(ValueError, match="尚未实现"):
             create_signal(cfg)
 
