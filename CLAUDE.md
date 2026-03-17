@@ -54,18 +54,26 @@ src/smaetf/
     downloader.py                — yfinance 下载封装
     cache.py                     — Parquet 本地缓存
     synthetic.py                 — 合成 LETF 价格重建
-  signals/                       — 信号模块 (Phase 2)
+  signals/
+    __init__.py                  — 模块导出 (SignalGenerator, BareMASignal, BufferedMASignal, CompositeSignal)
+    base.py                      — SignalGenerator Protocol (runtime_checkable)
+    ma.py                        — 均线计算: SMA / EMA / WMA 统一接口 compute_ma()
+    sma_bare.py                  — 裸均线信号 (价格 > MA → RISK_ON)
+    sma_buffered.py              — 非对称缓冲带信号 (状态机，滞后性减少 whipsaw)
+    composite.py                 — 信号组合器 (多信号取最保守 Regime)
   positioning/                   — 仓位管理模块 (Phase 3)
   engine/                        — 回测引擎 (Phase 4)
   analytics/                     — 分析模块 (Phase 5)
   reporting/                     — 报告输出 (Phase 5)
 tests/
-  test_config.py                 — 配置 dataclass 单元测试
-  test_registry.py               — ETF 注册表单元测试
-  test_synthetic.py              — 合成 LETF 数学验证
+  test_config.py                 — 配置 dataclass 单元测试 (29 tests)
+  test_registry.py               — ETF 注册表单元测试 (13 tests)
+  test_synthetic.py              — 合成 LETF 数学验证 (22 tests)
+  test_ma.py                     — SMA/EMA/WMA 均线计算验证 (17 tests)
+  test_signals.py                — 信号模块测试: 裸均线 + 缓冲带 + 组合器 + 集成验证 (27 unit + 4 integration)
 ```
 
-Phase 1（基础设施）已完成，正在进入 Phase 2。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）和 Phase 2（均线与信号）已完成，正在进入 Phase 3。当前共 112 个测试全部通过（108 unit + 4 integration）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 

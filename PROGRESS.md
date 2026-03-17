@@ -20,13 +20,13 @@
 
 | 步骤 | 内容 | 状态 | 备注 |
 |------|------|------|------|
-| 7 | `signals/ma.py` — SMA/EMA/WMA 统一计算 + `test_ma.py` | | |
-| 8 | `signals/base.py` — SignalGenerator Protocol | | |
-| 9 | `signals/sma_bare.py` — 裸均线信号 | | |
-| 10 | `signals/sma_buffered.py` — 非对称缓冲带信号 | | |
-| 11 | `signals/composite.py` — 信号组合器 | | |
-| 12 | `test_signals.py` | | |
-| 12.1 | **集成验证**：用真实数据跑 SMA 信号，确认 1995-2025 产生约 7 次买卖循环 | | `@pytest.mark.integration` |
+| 7 | `signals/ma.py` — SMA/EMA/WMA 统一计算 + `test_ma.py` | ✅ | 17 个单元测试通过，与 pandas 内置函数交叉验证 |
+| 8 | `signals/base.py` — SignalGenerator Protocol | ✅ | runtime_checkable Protocol |
+| 9 | `signals/sma_bare.py` — 裸均线信号 | ✅ | 支持 SMA/EMA/WMA，预热期输出 RISK_OFF |
+| 10 | `signals/sma_buffered.py` — 非对称缓冲带信号 | ✅ | 状态机实现，支持非对称 buy/sell buffer |
+| 11 | `signals/composite.py` — 信号组合器 | ✅ | 多信号取最保守 Regime |
+| 12 | `test_signals.py` | ✅ | 27 个单元测试通过（Protocol验证+BareMA+BufferedMA+Composite） |
+| 12.1 | **集成验证**：用真实数据跑 SMA 信号，确认 1995-2025 产生约 7 次买卖循环 | ✅ | 4 个集成测试通过；实际 13 次买入循环（含 whipsaw），裸均线切换多于缓冲带 |
 
 ## Phase 3: 仓位管理
 
