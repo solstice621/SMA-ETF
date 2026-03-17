@@ -53,3 +53,15 @@ docs/
 - 回测需要至少追溯到 1995 年的日线数据（理想情况下 SPY 等价数据追溯到 1928 年）
 - TQQQ/QLD/SSO/UPRO 在发行日之前无真实数据——需使用底层指数日收益率通过杠杆乘数公式进行合成重建
 - 输出指标应包含：CAGR、最大回撤、Sharpe 比率、Sortino 比率、Calmar 比率、交易次数、税负损耗估算
+
+## 测试策略
+
+采用分层测试体系，通过 pytest marker 控制运行范围（详见 `docs/开发文档.md` §11）：
+
+- **单元测试**（`@pytest.mark.unit`）：每个步骤完成后立即运行，验证模块自身正确性
+- **集成验证**（`@pytest.mark.integration`）：每个 Phase 结束后运行，确保上下游模块串通
+- **属性测试**（`@pytest.mark.property`）：Phase 4 后加入，验证系统不变量（权重和为1、净值非负、无前视偏差等）
+- **极端输入测试**（`@pytest.mark.extreme`）：Phase 4 后加入，覆盖横盘/暴跌/极短数据等边界场景
+- **Golden File 回归**（`@pytest.mark.golden`）：Phase 6 建立基线，Phase 7 每新增信号必须跑回归
+
+**开发节奏**：完成一个步骤 → 跑 `pytest -m unit`；完成一个 Phase → 跑 `pytest -m "unit or integration"`
