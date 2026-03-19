@@ -25,7 +25,7 @@
 | 9 | `signals/sma_bare.py` — 裸均线信号 | ✅ | 支持 SMA/EMA/WMA，预热期输出 RISK_OFF |
 | 10 | `signals/sma_buffered.py` — 非对称缓冲带信号 | ✅ | 状态机实现，支持非对称 buy/sell buffer |
 | 11 | `signals/composite.py` — 信号组合器 | ✅ | 多信号取最保守 Regime |
-| 12 | `test_signals.py` | ✅ | 27 个单元测试通过（Protocol验证+BareMA+BufferedMA+Composite） |
+| 12 | `test_signals.py` | ✅ | 37 个单元测试通过（Protocol验证+BareMA+BufferedMA+Bodyguard+Composite） |
 | 12.1 | **集成验证**：用真实数据跑 SMA 信号，确认 1995-2025 产生约 7 次买卖循环 | ✅ | 4 个集成测试通过；实际 13 次买入循环（含 whipsaw），裸均线切换多于缓冲带 |
 
 ## Phase 3: 仓位管理
@@ -89,10 +89,11 @@
 
 | 步骤 | 内容 | 状态 | 备注 |
 |------|------|------|------|
-| 32 | `signals/vix_killswitch.py` — VIX RSI 熔断 | | |
-| 33 | `signals/macd_confirm.py` — 周线 MACD 确认 | | |
-| 34 | `signals/bodyguard.py` — 泡沫偏离保镖 | ✅ | 10 个单元测试通过；支持自定义 bodyguard_source；Golden 回归通过 |
-| 34.1 | **回归验证**：每新增信号后跑 Golden File 回归测试 | ✅ | 3 个 golden 测试不受影响（bodyguard 为新增信号类型） |
+| 39 | `signals/vix_killswitch.py` — VIX RSI 熔断 | | 待实现 |
+| 40 | `signals/macd_confirm.py` — 周线 MACD 确认 | | 待实现 |
+| 41 | `signals/bodyguard.py` — 泡沫偏离保镖 | ✅ | 10 个单元测试通过；支持自定义 bodyguard_source；Golden 回归通过 |
+| 41.1 | **回归验证**：每新增信号后跑 Golden File 回归测试 | ✅ | 3 个 golden 测试不受影响（bodyguard 为新增信号类型） |
+| 41.2 | Composite 信号 YAML 支持 | ✅ | config.py/cli.py/backtest.py 支持 composite 方法解析 + sub_signals |
 
 ---
 
@@ -103,3 +104,14 @@
 | 编号 | 日期 | 主题 | 结论 |
 |------|------|------|------|
 | 001 | 2026-03-17 | 缓冲带宽度：+4%/-3% vs 5%/5% | 保留 +4%/-3% 为默认；QQQ 信号源场景可考虑加宽 |
+| 002 | 2026-03-18 | 更紧卖出缓冲：+4%/-3% vs +4%/-2% | 保留 +4%/-3% 为默认；+4%/-2% 在 V 型反转场景更优但交易频率更高 |
+| 003 | 2026-03-18 | Risk-off 资产：基线 vs 全 SPY vs 全 QQQ | 建议纳指系策略 risk-off 改为 SPY；SPY 风险调整收益全面优于 QQQ |
+| 004 | 2026-03-18 | Risk-off = 现金 (0% 年化) | cash 危机保护最强（08年仅-23%）；Binary策略+cash最佳；Tiered/Linear用SPY更优 |
+| 005 | 2026-03-18 | 4种LETF × 1x/cash (binary) | QLD→cash综合最优(Sharpe 0.67, CAGR 24.65%); 2x全面优于3x风险调整; cash均优于1x |
+| 005c | 2026-03-18 | 同005但仅2010后真实数据 | 1x反超cash(长牛无深度崩盘); QLD→QQQ最优(Sharpe 0.85); TQQQ→QQQ CAGR 36.68% |
+| 006 | 2026-03-18 | 信号源: SPY vs QQQ × TQQQ/QLD × 1x/cash | SPY信号全面碾压QQQ信号(少whipsaw); 13次交易vs25次; 建议纳指系统一用SPY信号 |
+| 007 | 2026-03-18 | 缓冲带全排列 +2~+5/-2~-5 (16组合) | +4/-2 Sharpe最高(0.68); +4/-3综合最优(100%胜率); 保留+4/-3为默认 |
+| 008 | 2026-03-18 | SMA窗口期 100/150/200/250/300 | SMA-200全面最优(Sharpe 0.67, CAGR 24.65%); SMA-100最差(whipsaw过多); 保留200为默认 |
+| 009 | 2026-03-18 | Bodyguard阈值 downgrade×exit (10组合) | 所有bodyguard组合均优于基线; bg 20/35 MaxDD最低(-41%); bg 35/45低换手最佳折中; 推荐启用 |
+| 010 | 2026-03-18 | DCA过渡 immediate/6mo/12mo × cash/QQQ | immediate→cash全面碾压; DCA拖累收益和风控; QQQ risk-off不推荐; 保留immediate+cash |
+| 011 | 2026-03-18 | 佣金滑点敏感度 0/5/10/20 bps | 策略对成本几乎免疫(20bps仅-0.40pp CAGR); 13次交易天然低成本; 可忽略 |

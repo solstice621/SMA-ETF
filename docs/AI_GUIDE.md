@@ -63,8 +63,8 @@ python3 -m smaetf configs/default.yaml --output-dir output/
 信号方法 (signal.method)    ×    仓位模式 (position.method)    ×    过渡方式 (risk_off.transition)
 ────────────────────────         ───────────────────────            ────────────────────────────
 bare / buffered /                binary / tiered / linear          immediate / dca_6mo / dca_12mo
-vix_killswitch /
-macd_confirm / bodyguard
+bodyguard / composite
+(vix_killswitch / macd_confirm 待实现)
 ```
 
 ### 可用资产表
@@ -119,8 +119,10 @@ macd_confirm / bodyguard
 | `macd_slow` | int | `26` | macd_confirm |
 | `macd_signal` | int | `9` | macd_confirm |
 | `macd_timeframe` | str | `"weekly"` | macd_confirm |
-| `bodyguard_downgrade_pct` | float | `0.30` | bodyguard |
-| `bodyguard_exit_pct` | float | `0.40` | bodyguard |
+| `bodyguard_downgrade_pct` | float | `0.30` | bodyguard（推荐 0.35） |
+| `bodyguard_exit_pct` | float | `0.40` | bodyguard（推荐 0.45） |
+| `bodyguard_source` | str | null（自动推导） | bodyguard（参考资产，默认为 risk_on 的 1x 底层） |
+| `sub_signals` | list | — | composite（子信号配置列表，每个元素为完整 signal 配置） |
 
 ### position 配置
 
@@ -223,6 +225,35 @@ strategies:
     risk_off: { asset: SPY, transition: dca_6mo }
 ```
 
+### 示例 4: Composite 信号 + Bodyguard（推荐配置）
+
+基于实验 001-011 得出的最优策略：QLD + SPY SMA 200 + 缓冲带 +4/-3 + bodyguard 35/45 + binary + cash。
+
+```yaml
+backtest: {}
+benchmarks: [SPY, QQQ]
+strategies:
+  - name: "QLD + bodyguard 35/45"
+    signal:
+      method: composite
+      sub_signals:
+        - ma: { method: sma, window: 200 }
+          signal_source: SPY
+          method: buffered
+          buy_buffer_pct: 0.04
+          sell_buffer_pct: 0.03
+        - ma: { method: sma, window: 200 }
+          method: bodyguard
+          bodyguard_downgrade_pct: 0.35
+          bodyguard_exit_pct: 0.45
+    position:
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
+```
+
+> `composite` 方法将多个子信号组合，每日取最保守的 Regime。上例中 buffered 信号控制 SMA 趋势，bodyguard 信号在泡沫过热时强制降级/退出。
+
 ---
 
 ## 4. CLI 命令参考
@@ -237,6 +268,7 @@ strategies:
 | `--data-dir` | — | 自动查找 `data/full/` | Parquet 数据目录 |
 | `--verbose` | `-v` | `False` | 启用 DEBUG 日志 |
 | `--terminal/--no-terminal` | — | `True` | 是否输出 Rich 终端表格 |
+| `--allow-synthetic` | — | `False` | 允许使用合成数据（不自动推迟 start_date） |
 
 ### 常用命令
 
@@ -431,6 +463,21 @@ Sharpe > CAGR > MaxDD > Calmar > Sortino > Omega
 3. **3x 杠杆幻觉**：3x 的 CAGR 最高≠最优，Sharpe 可能低于 2x（波动率损耗更重）
 4. **信号源选择**：用 QQQ 自身均线作信号（自相关）vs 用 SPY 跨资产信号（更稳健），需在报告中对比
 
+### 已验证结论（实验 001-011）
+
+以下结论已通过系统实验验证，详见 `docs/实验记录.md`：
+
+| 维度 | 最优选择 | 来源实验 |
+|------|---------|---------|
+| 杠杆倍数 | QLD (2x) 优于 TQQQ (3x)：Sharpe 0.67 vs 0.53 | 实验 005 |
+| SMA 窗口期 | 200 日（无争议最优） | 实验 008 |
+| 信号源 | SPY（跨资产，13 次交易 vs QQQ 的 25 次） | 实验 006 |
+| 缓冲带 | +4%/-3%（综合最优，100% 胜率） | 实验 001, 002, 007 |
+| Risk-off 资产 | cash（binary 策略下全面优于 1x 标的） | 实验 003, 004, 005, 010 |
+| 过渡方式 | immediate（DCA 拖累收益和风控） | 实验 010 |
+| Bodyguard | 有价值，35/45 为最佳低换手配置 | 实验 009 |
+| 交易成本 | 可忽略（20bps 仅 -0.40pp CAGR） | 实验 011 |
+
 ---
 
 ## 8. 调参指南
@@ -444,8 +491,8 @@ Sharpe > CAGR > MaxDD > Calmar > Sortino > Omega
 | `sell_buffer_pct` | 0~0.08 | 出场延迟 vs 减少假信号 | 高 |
 | `position.method` | binary/tiered/linear | 全仓切换 vs 渐进调仓 | 高 |
 | `risk_off.transition` | immediate/dca_6mo/dca_12mo | 切换速度 vs 平滑过渡 | 中 |
-| `risk_off.asset` | QQQ/SPY/cash/SGOV | 防御期仍有收益 vs 纯安全 | 中 |
-| `ma.method` | sma/ema/wma | 对近期价格的敏感度 | 低 |
+| `risk_off.asset` | QQQ/SPY/cash/SGOV | 防御期仍有收益 vs 纯安全 | 中（实验结论: binary+cash 最优） |
+| `ma.method` | sma/ema/wma | 对近期价格的敏感度 | 低（实验结论: SMA 最优） |
 
 ### A/B 实验模板
 
@@ -454,29 +501,31 @@ Sharpe > CAGR > MaxDD > Calmar > Sortino > Omega
 ```yaml
 # ---- experiment_a.yaml ----
 strategies:
-  - name: "SMA-200"
+  - name: "QLD-200"
     signal:
       ma: { method: sma, window: 200 }
+      signal_source: SPY
       method: buffered
       buy_buffer_pct: 0.04
       sell_buffer_pct: 0.03
     position: { method: binary }
-    risk_on_asset: TQQQ
-    risk_off: { asset: QQQ, transition: immediate }
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate }
 
-  - name: "SMA-150"    # 只改了 window
+  - name: "QLD-150"    # 只改了 window
     signal:
       ma: { method: sma, window: 150 }
+      signal_source: SPY
       method: buffered
       buy_buffer_pct: 0.04
       sell_buffer_pct: 0.03
     position: { method: binary }
-    risk_on_asset: TQQQ
-    risk_off: { asset: QQQ, transition: immediate }
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate }
 ```
 
 ```bash
-python3 -m smaetf configs/experiment_a.yaml --output-dir output/
+python3 -m smaetf configs/experiment_a.yaml --output-dir output/ --allow-synthetic
 # 然后对比 report.json 中两个策略的 metrics
 ```
 

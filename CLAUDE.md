@@ -12,8 +12,8 @@
 - **信号源**：SPY 的 200 SMA（跨资产信号——永远不要用杠杆 ETF 自身价格作为信号源）
 - **缓冲带进出场**：SPY 收盘价 > 200 SMA + 4% 时买入；SPY 收盘价 < 200 SMA - 3% 时卖出
 - **Risk-on 资产**：TQQQ（3x QQQ）、QLD（2x QQQ）、UPRO（3x SPY）、SSO（2x SPY）
-- **Risk-off 资产**：QQQ/SPY（1x 无杠杆，回测表明优于现金）、SGOV/BIL（短期国债）、或 6-12 个月 DCA 过渡
-- **保镖信号**：QQQ 偏离自身 200 SMA 超过 30% → 降至 1x；超过 40% → 全部清仓为现金
+- **Risk-off 资产**：cash（0% 年化，回测表明 binary 策略下 cash 全面优于 1x 标的）；2010 后 1x 反超 cash，取决于对未来市场的假设
+- **保镖信号**：参考资产（自动推导为 risk_on_asset 的 1x 底层）偏离自身 200 SMA 超过 35% → 降至 1x；超过 45% → 全部清仓为现金（推荐 bg 35/45 为默认低换手配置；bg 30/40 为保守选择；bg 20/35 为最强风控）
 
 ### 关键概念
 - **波动率损耗（Volatility Drag）**：日度重置的杠杆 ETF 在震荡市中因复利数学而持续损耗价值（方差随杠杆倍数呈二次方放大）
@@ -37,7 +37,7 @@
 
 ```
 pyproject.toml                   — 项目配置与依赖声明 (hatchling, src layout)
-PROGRESS.md                      — 实现进度跟踪（与开发文档 §10 的 7 阶段 34 步对齐）
+PROGRESS.md                      — 实现进度跟踪（与开发文档 §10 的 7 阶段 41 步对齐）
 ISSUES.md                        — 实现过程中的问题与决策记录
 docs/
   需求.md                        — 策略需求与回测框架规格说明
@@ -48,12 +48,21 @@ data/
   raw/                           — 原始下载数据 (指数 + ETF 的 Parquet 文件)
   full/                          — 合成+真实合并后的完整序列 (1993~2026, 回测直接读取)
 configs/
-  default.yaml                   — 默认策略组合配置 (5 策略, Phase 6)
+  default.yaml                   — 推荐策略组合配置 (策略 A/B/C, 基于实验 001-011 结论)
   bodyguard_example.yaml         — 保镖信号示例配置 (2 策略, Phase 7)
+  leverage_compare.yaml          — 杠杆倍数对比配置 (4%/4% 对称缓冲带)
+  exp*.yaml                      — 实验用临时配置 (exp004~exp006, 未纳入版本控制)
+scripts/
+  exp007_buffers.py              — 实验 007: 缓冲带 16 组合全排列脚本
+  exp008_sma_window.py           — 实验 008: SMA 窗口期对比脚本
+  exp009_bodyguard.py            — 实验 009: Bodyguard 阈值对比脚本
+  exp010_dca.py                  — 实验 010: DCA 过渡机制对比脚本
+  exp011_cost.py                 — 实验 011: 佣金滑点敏感度脚本
+  portfolio_mix.py               — 投资组合混合分析脚本
 src/smaetf/
   __init__.py
   __main__.py                    — python -m smaetf 入口
-  cli.py                         — CLI 主逻辑 (YAML 解析 + 回测编排 + 报告输出)
+  cli.py                         — CLI 主逻辑 (YAML 解析 + 回测编排 + 报告输出; 选项: -o/--output, --output-dir, --terminal/--no-terminal, --data-dir, -v/--verbose, --allow-synthetic; --output-dir 自动追加时间戳子目录)
   config.py                      — 核心 dataclass 定义 (Regime, BacktestConfig, StrategyConfig 等)
   data/
     registry.py                  — ETF 元数据注册表 (1x/2x/3x 全系列)
@@ -116,7 +125,7 @@ tests/
   golden/                         — Golden File 基线数据 (binary/tiered/linear.json)
 ```
 
-Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，Phase 7（高级信号）进行中。当前共 313 个测试全部通过（272 unit + 25 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 34 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，Phase 7（高级信号）进行中。当前共 313 个测试全部通过（272 unit + 25 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 41 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
 
 ## 开发指引
 

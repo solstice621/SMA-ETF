@@ -55,7 +55,7 @@ class TestYAMLLoading:
         backtest_cfg, strategies, benchmarks = load_config(_DEFAULT_YAML)
 
         assert isinstance(backtest_cfg, BacktestConfig)
-        assert len(strategies) == 5
+        assert len(strategies) == 3
         assert "SPY" in benchmarks
         assert "QQQ" in benchmarks
 
@@ -72,7 +72,7 @@ class TestYAMLLoading:
             assert isinstance(s.signal.ma, MAConfig)
             assert isinstance(s.position, PositionConfig)
             assert isinstance(s.risk_off, RiskOffConfig)
-            assert s.risk_on_asset in {"TQQQ", "SSO", "QLD", "UPRO"}
+            assert s.risk_on_asset in {"QLD"}
 
     def test_strategy_names_unique(self) -> None:
         """策略名称唯一"""
@@ -91,7 +91,7 @@ class TestYAMLLoading:
         _, strategies, _ = load_config(_DEFAULT_YAML)
         methods = {s.signal.method for s in strategies}
         assert "buffered" in methods
-        assert "bare" in methods
+        assert "composite" in methods
 
     def test_position_methods_coverage(self) -> None:
         """策略覆盖多种仓位管理方法"""
@@ -101,8 +101,6 @@ class TestYAMLLoading:
         _, strategies, _ = load_config(_DEFAULT_YAML)
         methods = {s.position.method for s in strategies}
         assert "binary" in methods
-        assert "tiered" in methods
-        assert "linear" in methods
 
     def test_collect_tickers(self) -> None:
         """收集 ticker 完整"""
@@ -111,8 +109,8 @@ class TestYAMLLoading:
 
         _, strategies, benchmarks = load_config(_DEFAULT_YAML)
         tickers = _collect_tickers(strategies, benchmarks)
-        # 至少包含所有 risk_on_asset + 基准
-        assert tickers >= {"SPY", "QQQ", "TQQQ", "SSO", "QLD", "UPRO"}
+        # 至少包含 QLD + 基准 + 信号源
+        assert tickers >= {"SPY", "QQQ", "QLD"}
 
 
 # ---------------------------------------------------------------------------

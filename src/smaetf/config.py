@@ -76,6 +76,7 @@ _SIGNAL_PARAM_GROUPS: dict[str, set[str]] = {
     "vix_killswitch": {"vix_rsi_period", "vix_rsi_threshold"},
     "macd_confirm":   {"ma", "signal_source", "macd_fast", "macd_slow", "macd_signal", "macd_timeframe"},
     "bodyguard":      {"ma", "bodyguard_downgrade_pct", "bodyguard_exit_pct", "bodyguard_source"},
+    "composite":      {"ma", "signal_source", "sub_signals"},
 }
 
 _VALID_SIGNAL_METHODS = set(_SIGNAL_PARAM_GROUPS.keys())
@@ -86,6 +87,7 @@ _ALL_SIGNAL_PARAMS = {
     "vix_rsi_period", "vix_rsi_threshold",
     "macd_fast", "macd_slow", "macd_signal", "macd_timeframe",
     "bodyguard_downgrade_pct", "bodyguard_exit_pct", "bodyguard_source",
+    "sub_signals",
 }
 
 
@@ -109,6 +111,8 @@ class SignalConfig:
     bodyguard_downgrade_pct: float = 0.30
     bodyguard_exit_pct: float = 0.40
     bodyguard_source: str | None = None   # None=自动用 risk_on_asset 的 1x 底层
+    # Composite（子信号列表）
+    sub_signals: tuple["SignalConfig", ...] | None = None
 
     def __post_init__(self) -> None:
         if self.method not in _VALID_SIGNAL_METHODS:
@@ -122,6 +126,10 @@ class SignalConfig:
                     f"bodyguard 要求 downgrade_pct ({self.bodyguard_downgrade_pct}) "
                     f"< exit_pct ({self.bodyguard_exit_pct})"
                 )
+        # composite 约束：必须有子信号
+        if self.method == "composite":
+            if not self.sub_signals:
+                raise ValueError("composite 信号需要至少一个 sub_signals")
         # 参数分组校验：检查是否传入了该 method 不使用的非默认参数
         self._warn_unused_params()
 

@@ -73,6 +73,18 @@ def _parse_ma_config(d: dict) -> MAConfig:
 
 def _parse_signal_config(d: dict) -> SignalConfig:
     """解析 signal 配置"""
+    # composite 信号特殊处理
+    if d.get("method") == "composite":
+        sub_cfgs = tuple(_parse_signal_config(s) for s in d["sub_signals"])
+        # 主配置继承第一个子信号的 ma 和 signal_source（用于数据依赖推断）
+        first = sub_cfgs[0]
+        return SignalConfig(
+            method="composite",
+            ma=first.ma,
+            signal_source=first.signal_source,
+            sub_signals=sub_cfgs,
+        )
+
     ma_dict = d.get("ma", {"method": "sma", "window": 200})
     ma = _parse_ma_config(ma_dict)
 
@@ -195,6 +207,13 @@ def _collect_tickers(
         # bodyguard 自定义参考资产
         if s.signal.bodyguard_source is not None:
             tickers.add(s.signal.bodyguard_source)
+        # composite 子信号的 ticker 依赖
+        if s.signal.sub_signals:
+            for sub in s.signal.sub_signals:
+                if sub.signal_source:
+                    tickers.add(sub.signal_source)
+                if sub.bodyguard_source is not None:
+                    tickers.add(sub.bodyguard_source)
     return tickers
 
 

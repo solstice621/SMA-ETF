@@ -1,5 +1,6 @@
 # SMA + 杠杆 ETF 轮动策略 — 默认配置
-# 5 个策略组合覆盖不同均线/仓位/过渡模式
+# 基于实验 001-011 综合结论的推荐策略组合
+# 详见 docs/实验记录.md「综合推荐策略」章节
 
 backtest:
   calendar: XNYS
@@ -14,8 +15,9 @@ benchmarks:
   - QQQ
 
 strategies:
-  # 1. 经典二元切换: 用 SPY 均线信号 + TQQQ/QQQ 即时切换
-  - name: "TQQQ/QQQ Buffered Binary (SPY signal)"
+  # 策略 A（极简基线）: QLD + SPY SMA 200 缓冲带 +4/-3 + binary + cash
+  # Sharpe 0.67, CAGR 24.65%, MaxDD -62.19%, 13 次交易, 100% 胜率
+  - name: "策略A: QLD 基线 (buffered)"
     signal:
       ma: { method: sma, window: 200 }
       signal_source: SPY
@@ -24,66 +26,45 @@ strategies:
       sell_buffer_pct: 0.03
     position:
       method: binary
-    risk_on_asset: TQQQ
-    risk_off: { asset: QQQ, transition: immediate }
-
-  # 2. EMA 均线 + 阶梯式加仓: SSO/SPY
-  - name: "SSO/SPY EMA Tiered"
-    signal:
-      ma: { method: ema, window: 200 }
-      method: bare
-    position:
-      method: tiered
-      tiers:
-        - { threshold_pct: -0.08, position_pct: 0.0 }
-        - { threshold_pct: -0.03, position_pct: 0.3 }
-        - { threshold_pct: 0.0,   position_pct: 0.5 }
-        - { threshold_pct: 0.05,  position_pct: 0.8 }
-        - { threshold_pct: 0.10,  position_pct: 1.0 }
-    risk_on_asset: SSO
-    risk_off: { asset: SPY, transition: immediate }
-
-  # 3. WMA 均线 + 线性渐进加仓: QLD/QQQ + DCA
-  - name: "QLD/QQQ WMA Linear DCA-6mo"
-    signal:
-      ma: { method: wma, window: 200 }
-      method: buffered
-      buy_buffer_pct: 0.04
-      sell_buffer_pct: 0.03
-    position:
-      method: linear
-      linear_floor_pct: 0.0
-      linear_ceil_pct: 1.0
-      linear_start_threshold: -0.03
-      linear_full_threshold: 0.10
     risk_on_asset: QLD
-    risk_off: { asset: QQQ, transition: dca_6mo }
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
 
-  # 4. 用 QQQ 自身均线作为信号源（对比 SPY 跨资产信号）
-  - name: "TQQQ/QQQ Buffered Binary (QQQ signal)"
+  # 策略 B（首选推荐）: 在 A 基础上叠加 bodyguard 35/45 泡沫保护
+  # Sharpe 0.73, CAGR 25.73%, MaxDD -49.90%, 22 次交易, 95.5% 胜率
+  - name: "策略B: QLD + bodyguard 35/45"
     signal:
-      ma: { method: sma, window: 200 }
-      signal_source: QQQ
-      method: buffered
-      buy_buffer_pct: 0.04
-      sell_buffer_pct: 0.03
+      method: composite
+      sub_signals:
+        - ma: { method: sma, window: 200 }
+          signal_source: SPY
+          method: buffered
+          buy_buffer_pct: 0.04
+          sell_buffer_pct: 0.03
+        - ma: { method: sma, window: 200 }
+          method: bodyguard
+          bodyguard_downgrade_pct: 0.35
+          bodyguard_exit_pct: 0.45
     position:
       method: binary
-    risk_on_asset: TQQQ
-    risk_off: { asset: QQQ, transition: immediate }
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
 
-  # 5. 3x 标普 + 缓冲带 + 阶梯仓位 + DCA (bodyguard 尚未实现，暂用 buffered)
-  - name: "UPRO/SPY Buffered Tiered DCA-6mo"
+  # 策略 C（最强风控）: 紧保镖 bodyguard 20/35, MaxDD 仅 -41%
+  # Sharpe 0.75, CAGR 25.40%, MaxDD -40.97%, 76 次交易, 89.5% 胜率
+  - name: "策略C: QLD + bodyguard 20/35 (紧保镖)"
     signal:
-      ma: { method: sma, window: 200 }
-      method: buffered
-      buy_buffer_pct: 0.04
-      sell_buffer_pct: 0.03
+      method: composite
+      sub_signals:
+        - ma: { method: sma, window: 200 }
+          signal_source: SPY
+          method: buffered
+          buy_buffer_pct: 0.04
+          sell_buffer_pct: 0.03
+        - ma: { method: sma, window: 200 }
+          method: bodyguard
+          bodyguard_downgrade_pct: 0.20
+          bodyguard_exit_pct: 0.35
     position:
-      method: tiered
-      tiers:
-        - { threshold_pct: -0.05, position_pct: 0.0 }
-        - { threshold_pct: 0.0,   position_pct: 0.5 }
-        - { threshold_pct: 0.08,  position_pct: 1.0 }
-    risk_on_asset: UPRO
-    risk_off: { asset: SPY, transition: dca_6mo }
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }

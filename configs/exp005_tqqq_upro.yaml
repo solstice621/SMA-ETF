@@ -1,0 +1,67 @@
+# 实验 005: TQQQ + UPRO × risk-off (1x vs cash)
+# 均线统一 SMA 200, buffered +4%/-3%, binary
+
+backtest:
+  calendar: XNYS
+  annual_trading_days: 252
+  price_field: "Adj Close"
+  trade_timing: close_signal_next_bar
+  commission_bps: 0.0
+  slippage_bps: 0.0
+
+benchmarks:
+  - SPY
+  - QQQ
+
+strategies:
+  # TQQQ + QQQ (1x) risk-off
+  - name: "TQQQ → QQQ (1x risk-off)"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+
+  # TQQQ + cash risk-off
+  - name: "TQQQ → cash"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
+
+  # UPRO + SPY (1x) risk-off
+  - name: "UPRO → SPY (1x risk-off)"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: UPRO
+    risk_off: { asset: SPY, transition: immediate }
+
+  # UPRO + cash risk-off
+  - name: "UPRO → cash"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: UPRO
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }

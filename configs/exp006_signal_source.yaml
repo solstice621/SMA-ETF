@@ -1,0 +1,115 @@
+# 实验 006: TQQQ/QLD × 信号源(SPY vs QQQ) × risk-off(1x vs cash)
+# 均线统一 SMA 200, buffered +4%/-3%, binary
+
+backtest:
+  calendar: XNYS
+  annual_trading_days: 252
+  price_field: "Adj Close"
+  trade_timing: close_signal_next_bar
+  commission_bps: 0.0
+  slippage_bps: 0.0
+
+benchmarks:
+  - SPY
+  - QQQ
+
+strategies:
+  # --- TQQQ × SPY 信号 ---
+  - name: "TQQQ SPY信号 → QQQ"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+
+  - name: "TQQQ SPY信号 → cash"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
+
+  # --- TQQQ × QQQ 信号 ---
+  - name: "TQQQ QQQ信号 → QQQ"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: QQQ
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: QQQ, transition: immediate }
+
+  - name: "TQQQ QQQ信号 → cash"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: QQQ
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: TQQQ
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
+
+  # --- QLD × SPY 信号 ---
+  - name: "QLD SPY信号 → QQQ"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: QQQ, transition: immediate }
+
+  - name: "QLD SPY信号 → cash"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: SPY
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
+
+  # --- QLD × QQQ 信号 ---
+  - name: "QLD QQQ信号 → QQQ"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: QQQ
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: QQQ, transition: immediate }
+
+  - name: "QLD QQQ信号 → cash"
+    signal:
+      ma: { method: sma, window: 200 }
+      signal_source: QQQ
+      method: buffered
+      buy_buffer_pct: 0.04
+      sell_buffer_pct: 0.03
+    position:
+      method: binary
+    risk_on_asset: QLD
+    risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
