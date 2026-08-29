@@ -4,6 +4,7 @@
     python -m smaetf configs/default.yaml
     python -m smaetf configs/default.yaml -o report.html --no-terminal
     python -m smaetf configs/default.yaml --output-dir output/
+    python -m smaetf update-data          # 从 Yahoo Finance 更新 data/raw 并重建 data/full
 """
 
 from __future__ import annotations

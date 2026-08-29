@@ -16,7 +16,7 @@ benchmarks:
 
 strategies:
   # 策略 A（极简基线）: QLD + SPY SMA 200 缓冲带 +4/-3 + binary + cash
-  # Sharpe 0.67, CAGR 24.65%, MaxDD -62.19%, 13 次交易, 100% 胜率
+  # Sharpe 0.67, CAGR 24.68%, MaxDD -62.19%, 14 次交易, 100% 胜率（数据至 2026-08-27）
   - name: "策略A: QLD 基线 (buffered)"
     signal:
       ma: { method: sma, window: 200 }
@@ -30,7 +30,7 @@ strategies:
     risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
 
   # 策略 B（首选推荐）: 在 A 基础上叠加 bodyguard 35/45 泡沫保护
-  # Sharpe 0.73, CAGR 25.73%, MaxDD -49.90%, 22 次交易, 95.5% 胜率
+  # Sharpe 0.72, CAGR 25.74%, MaxDD -49.90%, 23 次交易, 95.7% 胜率（数据至 2026-08-27）
   - name: "策略B: QLD + bodyguard 35/45"
     signal:
       method: composite
@@ -50,7 +50,7 @@ strategies:
     risk_off: { asset: cash, transition: immediate, cash_annual_rate: 0.0 }
 
   # 策略 C（最强风控）: 紧保镖 bodyguard 20/35, MaxDD 仅 -41%
-  # Sharpe 0.75, CAGR 25.40%, MaxDD -40.97%, 76 次交易, 89.5% 胜率
+  # Sharpe 0.75, CAGR 25.43%, MaxDD -40.97%, 78 次交易, 88.5% 胜率（数据至 2026-08-27）
   - name: "策略C: QLD + bodyguard 20/35 (紧保镖)"
     signal:
       method: composite
