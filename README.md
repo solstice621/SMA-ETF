@@ -99,7 +99,15 @@ python3 -m pytest tests/ -m "unit or integration or property or extreme or golde
 
 ## 数据
 
-`data/full/` 包含 1993~2026 年的完整日线数据（6 个资产的 Parquet 文件）。杠杆 ETF 发行前的数据由底层指数日收益率合成重建（含融资成本建模）。
+`data/full/` 包含 1993-01-05 ~ 2026-08-27 的完整日线数据（6 个资产的 Parquet 文件）。杠杆 ETF 发行前的数据由底层指数日收益率合成重建（含融资成本建模）。
+
+更新数据：
+
+```bash
+python3 -m smaetf update-data
+# 或
+python3 -m smaetf.data.pipeline --start 1993-01-01
+```
 
 ---
 
@@ -342,9 +350,8 @@ find_drawdown_events() 返回 list[DrawdownEvent]:
 
 ### 限制
 
-- `vix_killswitch`、`macd_confirm`、`bodyguard` 三个高级信号尚未实现（Phase 7）
-- 数据需要预先存在于 `data/full/`，CLI 没有自动下载命令
-- 信号方法仅支持 `bare` 和 `buffered`
+- `vix_killswitch`、`macd_confirm` 两个高级信号尚未实现（Phase 7）
+- Yahoo Finance 当日 K 线若尚未给出完整收盘价，更新管线会丢弃该行（本次最新完整日为 2026-08-27）
 
 ---
 
@@ -362,6 +369,7 @@ src/smaetf/
     downloader.py            — yfinance 下载封装
     cache.py                 — Parquet 本地缓存
     synthetic.py             — 合成 LETF 价格重建
+    pipeline.py              — 数据集更新（raw 下载 + full 合成合并）
   signals/
     base.py                  — SignalGenerator Protocol
     ma.py                    — SMA / EMA / WMA 统一计算
@@ -383,7 +391,7 @@ src/smaetf/
     terminal.py              — Rich 终端表格
     charts.py                — Plotly 交互图表
     html_report.py           — 自包含 HTML 报告
-data/full/                   — 合成+真实合并的完整序列 (1993~2026)
+data/full/                   — 合成+真实合并的完整序列 (1993-01-05 ~ 2026-08-27)
 tests/                       — 275 个测试 (unit / integration / property / extreme / golden)
   golden/                    — Golden File 基线 (JSON)
 ```

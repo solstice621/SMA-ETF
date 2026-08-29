@@ -17,6 +17,9 @@ pip install -e ".[dev]"
 
 # 确认 data/full/ 目录存在且包含 .parquet 文件
 ls data/full/*.parquet
+
+# 如需更新到最新交易日
+python3 -m smaetf update-data
 ```
 
 ### 一键运行
@@ -275,6 +278,9 @@ strategies:
 ```bash
 # 1. 完整报告（推荐）
 python3 -m smaetf configs/default.yaml --output-dir output/
+
+# 1b. 更新行情数据（Yahoo Finance → data/raw + data/full）
+python3 -m smaetf update-data
 
 # 2. 仅 HTML（快速查看）
 python3 -m smaetf configs/default.yaml -o report.html

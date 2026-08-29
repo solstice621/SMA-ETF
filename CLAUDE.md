@@ -46,7 +46,7 @@ docs/
   实验记录.md                     — 参数调优实验数据归档（缓冲带/信号/仓位等对比）
 data/
   raw/                           — 原始下载数据 (指数 + ETF 的 Parquet 文件)
-  full/                          — 合成+真实合并后的完整序列 (1993~2026, 回测直接读取)
+  full/                          — 合成+真实合并后的完整序列 (1993-01-05 ~ 2026-08-27, 回测直接读取)
 configs/
   default.yaml                   — 推荐策略组合配置 (策略 A/B/C, 基于实验 001-011 结论)
   bodyguard_example.yaml         — 保镖信号示例配置 (2 策略, Phase 7)
@@ -66,9 +66,11 @@ src/smaetf/
   config.py                      — 核心 dataclass 定义 (Regime, BacktestConfig, StrategyConfig 等)
   data/
     registry.py                  — ETF 元数据注册表 (1x/2x/3x 全系列)
-    downloader.py                — yfinance 下载封装
+    downloader.py                — yfinance 下载封装（时区规范化；Adj Close 缺失回退 Close）
     cache.py                     — Parquet 本地缓存
     synthetic.py                 — 合成 LETF 价格重建
+    pipeline.py                  — 数据集更新管线（python -m smaetf update-data）
+    __main__.py                  — python -m smaetf.data 入口
   signals/
     __init__.py                  — 模块导出 (SignalGenerator, BareMASignal, BufferedMASignal, BodyguardSignal, CompositeSignal)
     base.py                      — SignalGenerator Protocol (runtime_checkable)
@@ -121,11 +123,14 @@ tests/
   test_analytics_integration.py   — Phase 5 集成测试 (3 integration)
   test_e2e.py                     — Phase 6 端到端集成测试 (9 integration)
   test_report_integration.py      — Phase 6.5 报告集成测试 (5 integration)
+  test_pipeline.py               — 数据更新管线单元测试
   test_golden.py                  — Golden File 回归测试 (3 golden)
   golden/                         — Golden File 基线数据 (binary/tiered/linear.json)
 ```
 
-Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，Phase 7（高级信号）进行中。当前共 313 个测试全部通过（272 unit + 25 integration + 6 property + 7 extreme + 3 golden）。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 41 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+Phase 1（基础设施）、Phase 2（均线与信号）、Phase 3（仓位管理）、Phase 4（回测引擎）、Phase 5（分析与报告）、Phase 6（集成）和 Phase 6.5（详尽分析报告）已完成，Phase 7（高级信号）进行中。开发文档（`docs/开发文档.md`）包含完整的核心架构设计、分析模块规格、YAML 配置示例、7 阶段 41 步实现顺序及验证方式，编码时应以此为蓝图。实现进度见 `PROGRESS.md`，问题记录见 `ISSUES.md`。
+
+数据更新：`python3 -m smaetf update-data`（或 `python3 -m smaetf.data.pipeline`）。当前 `data/full/` 覆盖 1993-01-05 ~ 2026-08-27。
 
 ## 开发指引
 

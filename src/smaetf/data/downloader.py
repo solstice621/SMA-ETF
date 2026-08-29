@@ -21,6 +21,14 @@ _MAX_RETRIES = 3
 _RETRY_DELAY_SECS = 10
 
 
+def normalize_price_index(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """将 yfinance 返回的时区感知索引规范为无时区的日历日。"""
+    idx = pd.DatetimeIndex(index)
+    if idx.tz is not None:
+        idx = idx.tz_convert("America/New_York").tz_localize(None)
+    return idx.normalize()
+
+
 def download_prices(
     ticker: str,
     start: str | date = "1990-01-01",
@@ -74,16 +82,22 @@ def download_prices(
     if isinstance(raw.columns, pd.MultiIndex):
         raw.columns = raw.columns.get_level_values(0)
 
-    # 提取价格字段
-    if price_field not in raw.columns:
+    # 提取价格字段；Adj Close 缺失时回退到 Close（Yahoo 偶发未复权完成）
+    if price_field in raw.columns:
+        price = raw[price_field]
+    elif "Close" in raw.columns:
+        price = raw["Close"]
+    else:
         available = list(raw.columns)
         raise ValueError(
             f"{ticker} 中不存在列 '{price_field}'，可用列: {available}"
         )
+    if "Close" in raw.columns:
+        price = price.fillna(raw["Close"])
 
-    df = pd.DataFrame(index=raw.index)
+    df = pd.DataFrame(index=normalize_price_index(raw.index))
     df.index.name = "date"
-    df["price"] = raw[price_field].values
+    df["price"] = price.to_numpy()
     df["return"] = df["price"].pct_change()
     df["source_type"] = "real"
 
