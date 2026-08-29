@@ -115,3 +115,7 @@
 | 009 | 2026-03-18 | Bodyguard阈值 downgrade×exit (10组合) | 所有bodyguard组合均优于基线; bg 20/35 MaxDD最低(-41%); bg 35/45低换手最佳折中; 推荐启用 |
 | 010 | 2026-03-18 | DCA过渡 immediate/6mo/12mo × cash/QQQ | immediate→cash全面碾压; DCA拖累收益和风控; QQQ risk-off不推荐; 保留immediate+cash |
 | 011 | 2026-03-18 | 佣金滑点敏感度 0/5/10/20 bps | 策略对成本几乎免疫(20bps仅-0.40pp CAGR); 13次交易天然低成本; 可忽略 |
+| 012 | 2026-03-18 | 多LETF分散组合回测 | 分散不提升Sharpe; 集中QLD更优 |
+| 013 | 2026-03-18 | 分散组合2010后真实数据 | BG未触发; 相对排名不变 |
+| 014 | 2026-03-18 | LETF B&H vs SMA策略 — 泡沫后起点 | SMA择时是杠杆ETF的必要前提 |
+| 015 | 2026-03-19 | Walk-Forward 过拟合检验 (168组合=7 SMA×2杠杆×2 RO×3 BG×2缓冲) | 策略未过拟合; SMA200是折中最优(前半段偏250+后半段偏175); QLD+cash鲁棒; 保留策略B |
